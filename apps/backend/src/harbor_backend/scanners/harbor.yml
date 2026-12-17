@@ -1,0 +1,11 @@
+rules:
+  - id: harbor-python-eval
+    languages: [python]
+    severity: ERROR
+    message: eval() executes arbitrary code.
+    pattern: eval(...)
+  - id: harbor-python-shell-true
+    languages: [python]
+    severity: ERROR
+    message: subprocess with shell=True interprets a shell string.
+    pattern: subprocess.$FUNC(..., shell=True, ...)

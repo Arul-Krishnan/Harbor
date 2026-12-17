@@ -1,0 +1,28 @@
+{
+  "name": "harbor",
+  "private": true,
+  "version": "0.4.0",
+  "description": "Harbor is a local-first desktop IDE for software engineering.",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "node scripts/dev.mjs",
+    "lint": "pnpm --filter @harbor/desktop lint && pnpm --filter @harbor/contracts exec tsc -p tsconfig.json --noEmit && node scripts/py.mjs -m ruff check src tests && node scripts/py.mjs -m ruff format --check src tests",
+    "typecheck": "pnpm --filter @harbor/desktop typecheck && pnpm --filter @harbor/contracts typecheck && node scripts/py.mjs -m pyright",
+    "test": "pnpm --filter @harbor/desktop test && node scripts/py.mjs -m pytest",
+    "test:e2e": "pnpm --filter @harbor/desktop test:e2e",
+    "build": "pnpm --filter @harbor/desktop build",
+    "package:win": "node scripts/package-win.mjs",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:e2e",
+    "verify": "node scripts/verify.mjs",
+    "verify:fast": "node scripts/verify.mjs --fast"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "tslib": "^2.9.1"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["electron", "node-pty"]
+  }
+}

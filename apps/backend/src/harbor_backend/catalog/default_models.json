@@ -1,0 +1,1198 @@
+{
+  "policy": "osi-permissive",
+  "defaultProfile": "low",
+  "profiles": {
+    "low": {
+      "memoryBudgetBytes": 8589934592,
+      "reservedRuntimeBytes": 1610612736,
+      "maxResidentLargeModels": 1,
+      "largeModelThresholdBytes": 2000000000,
+      "sequentialLoading": true,
+      "defaultQuantization": "Q4_K_M",
+      "startupResident": [
+        "qwen2.5-coder-7b-instruct"
+      ],
+      "allowedCoResident": [
+        "qwen3-0.6b",
+        "nomic-embed-text"
+      ],
+      "visionStatus": "unavailable",
+      "visionMessage": "Vision is unavailable on this 8 GB profile. The smallest verified open-source vision model in the catalog is Qwen3.6 27B, about 17 GB at Q4. Screenshot and UI questions stay off until a larger profile is selected.",
+      "embeddingQuantization": "Q4_K_M",
+      "embeddingMessage": "nomic-embed-text is the 8 GB embedding model. The Apache-2.0 LICENSE in the nomic contrastors training repository was fetched on 26 November 2026. The Hugging Face checkpoint does not ship its own LICENSE blob; its model card says apache-2.0. The Ollama weights are about 274 MB, so they can stay loaded beside Qwen2.5-Coder 7B. Qwen3-Embedding 8B remains the mid and high recommendation and still swaps."
+    }
+  },
+  "models": [
+    {
+      "id": "qwen2.5-coder-1.5b-instruct",
+      "displayName": "Qwen2.5-Coder 1.5B Instruct",
+      "family": "Qwen2.5-Coder",
+      "checkpoint": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+      "categories": [
+        "coding",
+        "lightweight"
+      ],
+      "hardwareTiers": [
+        "low"
+      ],
+      "parameterCount": 1540000000,
+      "activeParameterCount": 1540000000,
+      "contextLength": 32768,
+      "quantizations": [
+        {
+          "name": "Q4_K_M",
+          "estimatedVramBytes": 1100000000,
+          "estimatedRamBytes": 2000000000,
+          "engines": [
+            "ollama",
+            "llama.cpp"
+          ]
+        },
+        {
+          "name": "Q8_0",
+          "estimatedVramBytes": 1800000000,
+          "estimatedRamBytes": 2500000000,
+          "engines": [
+            "ollama",
+            "llama.cpp"
+          ]
+        }
+      ],
+      "engines": [
+        "ollama",
+        "llama.cpp",
+        "vllm",
+        "transformers"
+      ],
+      "license": {
+        "spdx": "Apache-2.0",
+        "osi": true,
+        "classification": "osi-permissive",
+        "commercialUse": "allowed",
+        "verifiedFrom": "https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct/raw/main/LICENSE",
+        "verifiedOn": "2026-11-25",
+        "notes": "Checkpoint LICENSE file is Apache-2.0, copyright 2024 Alibaba Cloud. The 3B sibling is a different license and is not in this catalog."
+      },
+      "benchmarks": [
+        {
+          "name": "Qwen2.5-Coder size ladder",
+          "score": "below the 7B",
+          "harness": "publisher size comparison",
+          "source": "https://qwenlm.github.io/blog/qwen2.5-coder-family/",
+          "published": "2024-11-12"
+        }
+      ],
+      "whySelected": "Smallest verified Apache coder kept for machines that cannot hold the 7B. It is the low-memory fallback, not the accuracy winner."
+    },
+    {
+      "id": "qwen2.5-coder-7b-instruct",
+      "displayName": "Qwen2.5-Coder 7B Instruct",
+      "family": "Qwen2.5-Coder",
+      "checkpoint": "Qwen/Qwen2.5-Coder-7B-Instruct",
+      "categories": [
+        "coding"
+      ],
+      "hardwareTiers": [
+        "low"
+      ],
+      "parameterCount": 7610000000,
+      "activeParameterCount": 7610000000,
+      "contextLength": 131072,
+      "quantizations": [
+        {
+          "name": "Q4_K_M",
+          "estimatedVramBytes": 4700000000,
+          "estimatedRamBytes": 7000000000,
+          "engines": [
+            "ollama",
+            "llama.cpp"
+          ]
+        },
+        {
+          "name": "Q8_0",
+          "estimatedVramBytes": 8100000000,
+          "estimatedRamBytes": 10000000000,
+          "engines": [
+            "ollama",
+            "llama.cpp"
+          ]
+        }
+      ],
+      "engines": [
+        "ollama",
+        "llama.cpp",
+        "vllm",
+        "transformers"
+      ],
+      "license": {
+        "spdx": "Apache-2.0",
+        "osi": true,
+        "classification": "osi-permissive",
+        "commercialUse": "allowed",
+        "verifiedFrom": "https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct/raw/main/LICENSE",
+        "verifiedOn": "2026-11-25",
+        "notes": "Checkpoint LICENSE file is Apache-2.0, copyright 2024 Alibaba Cloud."
+      },
+      "benchmarks": [
+        {
+          "name": "HumanEval",
+          "score": "88.4",
+          "harness": "publisher Qwen2.5-Coder table",
+          "source": "https://qwenlm.github.io/blog/qwen2.5-coder-family/",
+          "published": "2024-11-12"
+        }
+      ],
+      "whySelected": "Best verified Apache coder whose Q4 build fits an 8 GB GPU. Later 30B-class models score higher on SWE-bench and do not fit this tier.",
+      "ollamaTag": "qwen2.5-coder:7b"
+    },
+    {
+      "id": "qwen2.5-coder-32b-instruct",
+      "displayName": "Qwen2.5-Coder 32B Instruct",
+      "family": "Qwen2.5-Coder",
+      "checkpoint": "Qwen/Qwen2.5-Coder-32B-Instruct",
+      "categories": [
+        "coding"
+      ],
+      "hardwareTiers": [
+        "mid"
+      ],
+      "parameterCount": 32500000000,
+      "activeParameterCount": 32500000000,
+      "contextLength": 131072,
+      "quantizations": [
+        {
+          "name": "Q4_K_M",
+          "estimatedVramBytes": 20000000000,
+          "estimatedRamBytes": 24000000000,
+          "engines": [
+            "ollama",
+            "llama.cpp"
+          ]
+        }
+      ],
+      "engines": [
+        "ollama",
+        "llama.cpp",
+        "vllm",
+        "transformers"
+      ],
+      "license": {
+        "spdx": "Apache-2.0",
+        "osi": true,
+        "classification": "osi-permissive",
+        "commercialUse": "allowed",
+        "verifiedFrom": "https://huggingface.co/Qwen/Qwen2.5-Coder-32B-Instruct/raw/main/LICENSE",
+        "verifiedOn": "2026-11-25",
+        "notes": "Checkpoint LICENSE file is Apache-2.0, copyright 2024 Alibaba Cloud."
+      },
+      "benchmarks": [
+        {
+          "name": "HumanEval",
+          "score": "92.7",
+          "harness": "publisher table, cited by a 2026 local-coding roundup",
+          "source": "https://ai-hippo.com/de/local-coding/models/",
+          "published": "2026-08"
+        },
+        {
+          "name": "Aider",
+          "score": "73.7",
+          "harness": "classic edit, not the later polyglot YAML",
+          "source": "https://ai-hippo.com/de/local-coding/models/",
+          "published": "2026-08"
+        }
+      ],
+      "whySelected": "Strongest dense Apache coder for completion and refactor on a 24 GB card. The MoE coder below is preferred when the task is a multi-file agent run."
+    },
+    {
+      "id": "qwen3-coder-30b-a3b-instruct",
+      "displayName": "Qwen3-Coder 30B-A3B Instruct",
+      "family": "Qwen3-Coder",
+      "checkpoint": "Qwen/Qwen3-Coder-30B-A3B-Instruct",
+      "categories": [
+        "coding"
+      ],
+      "hardwareTiers": [
+        "mid"
+      ],
+      "parameterCount": 30500000000,
+      "activeParameterCount": 3300000000,
+      "contextLength": 262144,
+      "quantizations": [
+        {
+          "name": "Q4_K_M",
+          "estimatedVramBytes": 19000000000,
+          "estimatedRamBytes": 22000000000,
+          "engines": [
+            "ollama",
+            "llama.cpp"
+          ]
+        }
+      ],
+      "engines": [
+        "ollama",
+        "llama.cpp",
+        "vllm",
+        "transformers"
+      ],
+      "license": {
+        "spdx": "Apache-2.0",
+        "osi": true,
+        "classification": "osi-permissive",
+        "commercialUse": "allowed",
+        "verifiedFrom": "https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct/raw/main/LICENSE",
+        "verifiedOn": "2026-11-25",
+        "notes": "Checkpoint LICENSE file is Apache-2.0, copyright 2024 Alibaba Cloud."
+      },
+      "benchmarks": [
+        {
+          "name": "SWE-bench Verified",
+          "score": "60.4",
+          "harness": "aggregator any-scaffold board; about 19 GB at Q4_K_M",
+          "source": "https://llmrun.dev/learn/swe-bench-verified-local-models",
+          "published": "2026-11-16"
+        },
+        {
+          "name": "SWE-bench Verified",
+          "score": "51.6",
+          "harness": "vendor OpenHands figure cited by a 2026 roundup; aggregators sometimes quote 60",
+          "source": "https://ai-hippo.com/de/local-coding/models/",
+          "published": "2026-08"
+        },
+        {
+          "name": "LiveCodeBench",
+          "score": "40.3",
+          "harness": "aggregator",
+          "source": "https://ai-hippo.com/de/local-coding/models/",
+          "published": "2026-08"
+        }
+      ],
+      "whySelected": "Highest public SWE-bench Verified result among Apache models that fit a 24 GB GPU. About 3B parameters are active per token, so it stays fast on one high-end consumer card."
+    },
+    {
+      "id": "qwen3-coder-480b-a35b-instruct",
+      "displayName": "Qwen3-Coder 480B-A35B Instruct",
+      "family": "Qwen3-Coder",
+      "checkpoint": "Qwen/Qwen3-Coder-480B-A35B-Instruct",
+      "categories": [
+        "coding"
+      ],
+      "hardwareTiers": [
+        "high"
+      ],
+      "parameterCount": 480000000000,
+      "activeParameterCount": 35000000000,
+      "contextLength": 262144,
+      "quantizations": [
+        {
+          "name": "Q4_K_M",
+          "estimatedVramBytes": 280000000000,
+          "estimatedRamBytes": 300000000000,
+          "engines": [
+            "llama.cpp",
+            "vllm"
+          ]
+        }
+      ],
+      "engines": [
+        "llama.cpp",
+        "vllm",
+        "transformers"
+      ],
+      "license": {
+        "spdx": "Apache-2.0",
+        "osi": true,
+        "classification": "osi-permissive",
+        "commercialUse": "allowed",
+        "verifiedFrom": "https://huggingface.co/Qwen/Qwen3-Coder-480B-A35B-Instruct/raw/main/LICENSE",
+        "verifiedOn": "2026-11-25",
+        "notes": "Checkpoint LICENSE file is Apache-2.0, copyright 2024 Alibaba Cloud."
+      },
+      "benchmarks": [
+        {
+          "name": "SWE-bench Verified",
+          "score": "69.6",
+          "harness": "aggregator any-scaffold board",
+          "source": "https://metatext.io/benchmarks/swe-bench-verified",
+          "published": "2026-11"
+        },
+        {
+          "name": "SWE-bench Verified",
+          "score": "55.4",
+          "harness": "official mini-SWE-agent bash only",
+          "source": "https://www.benchleader.com/benchmarks/swe_bench_verified",
+          "published": "2026-11-25"
+        }
+      ],
+      "whySelected": "Largest Apache coder with a published Verified score above the 30B on the any-scaffold board. The bash-only board does not show the same lead, so Harbor keeps the 30B as the mid-tier default and reserves the 480B for machines that can hold it."
+    },
+    {
+      "id": "qwen3.6-27b",
+      "displayName": "Qwen3.6 27B",
+      "family": "Qwen3.6",
+      "checkpoint": "Qwen/Qwen3.6-27B",
+      "categories": [
+        "coding",
+        "reasoning",
+        "vision"
+      ],
+      "hardwareTiers": [
+        "mid",
+        "high"
+      ],
+      "parameterCount": 27000000000,
+      "activeParameterCount": 27000000000,
+      "contextLength": 262144,
+      "quantizations": [
+        {
+          "name": "Q4_K_M",
+          "estimatedVramBytes": 17100000000,
+          "estimatedRamBytes": 22000000000,
+          "engines": [
+            "ollama",
+            "llama.cpp"
+          ]
+        }
+      ],
+      "engines": [
+        "ollama",
+        "llama.cpp",
+        "vllm",
+        "transformers"
+      ],
+      "license": {
+        "spdx": "Apache-2.0",
+        "osi": true,
+        "classification": "osi-permissive",
+        "commercialUse": "allowed",
+        "verifiedFrom": "https://huggingface.co/Qwen/Qwen3.6-27B/raw/main/LICENSE",
+        "verifiedOn": "2026-11-25",
+        "notes": "Checkpoint LICENSE file is Apache-2.0, copyright 2026 Alibaba Cloud. The model card describes a causal LM with a vision encoder."
+      },
+      "benchmarks": [
+        {
+          "name": "SWE-bench Verified",
+          "score": "77.2",
+          "harness": "publisher internal agent scaffold, not the public mini-SWE-agent board",
+          "source": "https://huggingface.co/Qwen/Qwen3.6-27B",
+          "published": "2026"
+        },
+        {
+          "name": "LiveCodeBench v6",
+          "score": "83.9",
+          "harness": "publisher table on the model card",
+          "source": "https://huggingface.co/Qwen/Qwen3.6-27B",
+          "published": "2026"
+        }
+      ],
+      "whySelected": "Newest Apache model in this catalog that can code, reason, and read screenshots. Its SWE-bench number is the publisher's own scaffold, so the coding-agent default stays the 30B coder. This is the default wherever one mid-tier model must cover architecture and UI screenshots."
+    },
+    {
+      "id": "qwen3-4b",
+      "displayName": "Qwen3 4B",
+      "family": "Qwen3",
+      "checkpoint": "Qwen/Qwen3-4B",
+      "categories": [
+        "lightweight",
+        "reasoning"
+      ],
+      "hardwareTiers": [
+        "low"
+      ],
+      "parameterCount": 4000000000,
+      "activeParameterCount": 4000000000,
+      "contextLength": 32768,
+      "quantizations": [
+        {
+          "name": "Q4_K_M",
+          "estimatedVramBytes": 2800000000,
+          "estimatedRamBytes": 4000000000,
+          "engines": [
+            "ollama",
+            "llama.cpp"
+          ]
+        },
+        {
+          "name": "Q8_0",
+          "estimatedVramBytes": 4500000000,
+          "estimatedRamBytes": 6000000000,
+          "engines": [
+            "ollama",
+            "llama.cpp"
+          ]
+        }
+      ],
+      "engines": [
+        "ollama",
+        "llama.cpp",
+        "vllm",
+        "transformers"
+      ],
+      "license": {
+        "spdx": "Apache-2.0",
+        "osi": true,
+        "classification": "osi-permissive",
+        "commercialUse": "allowed",
+        "verifiedFrom": "https://huggingface.co/Qwen/Qwen3-4B/raw/main/LICENSE",
+        "verifiedOn": "2026-11-25",
+        "notes": "Checkpoint LICENSE file is Apache-2.0, copyright 2024 Alibaba Cloud. Context is the commonly published 32,768 native window; confirm max_position_embeddings in config.json."
+      },
+      "benchmarks": [
+        {
+          "name": "LiveCodeBench",
+          "score": "not used as a coding winner",
+          "harness": "general Qwen3 family; the 14B row on a 2026 roundup is about 59",
+          "source": "https://ai-hippo.com/de/local-coding/models/",
+          "published": "2026-08"
+        }
+      ],
+      "whySelected": "Planning, review, and other reasoning roles on an 8 GB machine. The router uses the smaller Qwen3 0.6B.",
+      "ollamaTag": "qwen3:4b"
+    },
+    {
+      "id": "qwen3-0.6b",
+      "displayName": "Qwen3 0.6B",
+      "family": "Qwen3",
+      "checkpoint": "Qwen/Qwen3-0.6B",
+      "categories": [
+        "lightweight"
+      ],
+      "hardwareTiers": [
+        "low"
+      ],
+      "parameterCount": 600000000,
+      "activeParameterCount": 600000000,
+      "contextLength": 32768,
+      "quantizations": [
+        {
+          "name": "Q8_0",
+          "estimatedVramBytes": 800000000,
+          "estimatedRamBytes": 1500000000,
+          "engines": [
+            "ollama",
+            "llama.cpp"
+          ]
+        }
+      ],
+      "engines": [
+        "ollama",
+        "llama.cpp",
+        "vllm",
+        "transformers"
+      ],
+      "license": {
+        "spdx": "Apache-2.0",
+        "osi": true,
+        "classification": "osi-permissive",
+        "commercialUse": "allowed",
+        "verifiedFrom": "https://huggingface.co/Qwen/Qwen3-0.6B/raw/main/LICENSE",
+        "verifiedOn": "2026-11-25",
+        "notes": "Checkpoint LICENSE file is Apache-2.0, copyright 2024 Alibaba Cloud."
+      },
+      "benchmarks": [
+        {
+          "name": "size",
+          "score": "0.6B",
+          "harness": "parameter count",
+          "source": "https://huggingface.co/Qwen/Qwen3-0.6B",
+          "published": "2025"
+        }
+      ],
+      "whySelected": "Router for the 8 GB profile. It stays resident beside the coder. Planning and review use Qwen3 4B instead.",
+      "ollamaTag": "qwen3:0.6b"
+    },
+    {
+      "id": "qwq-32b",
+      "displayName": "QwQ 32B",
+      "family": "QwQ",
+      "checkpoint": "Qwen/QwQ-32B",
+      "categories": [
+        "reasoning"
+      ],
+      "hardwareTiers": [
+        "mid"
+      ],
+      "parameterCount": 32000000000,
+      "activeParameterCount": 32000000000,
+      "contextLength": 131072,
+      "quantizations": [
+        {
+          "name": "Q4_K_M",
+          "estimatedVramBytes": 20000000000,
+          "estimatedRamBytes": 24000000000,
+          "engines": [
+            "ollama",
+            "llama.cpp"
+          ]
+        }
+      ],
+      "engines": [
+        "ollama",
+        "llama.cpp",
+        "vllm",
+        "transformers"
+      ],
+      "license": {
+        "spdx": "Apache-2.0",
+        "osi": true,
+        "classification": "osi-permissive",
+        "commercialUse": "allowed",
+        "verifiedFrom": "https://huggingface.co/Qwen/QwQ-32B/raw/main/LICENSE",
+        "verifiedOn": "2026-11-25",
+        "notes": "Checkpoint LICENSE file is Apache-2.0, copyright 2024 Alibaba Cloud."
+      },
+      "benchmarks": [
+        {
+          "name": "publisher comparison to DeepSeek-R1",
+          "score": "reported comparable on the publisher's reasoning evals",
+          "harness": "Qwen blog, 32B versus R1 671B",
+          "source": "https://qwenlm.github.io/blog/qwq-32b/",
+          "published": "2025-03-06"
+        }
+      ],
+      "whySelected": "Apache reasoning model that the publisher compared with DeepSeek-R1 while staying in 32B. The MIT R1 distill is the mid-tier default; QwQ stays as the Apache-only alternative."
+    },
+    {
+      "id": "deepseek-r1-distill-qwen-32b",
+      "displayName": "DeepSeek-R1 Distill Qwen 32B",
+      "family": "DeepSeek-R1",
+      "checkpoint": "deepseek-ai/DeepSeek-R1-Distill-Qwen-32B",
+      "categories": [
+        "reasoning"
+      ],
+      "hardwareTiers": [
+        "mid"
+      ],
+      "parameterCount": 32000000000,
+      "activeParameterCount": 32000000000,
+      "contextLength": 131072,
+      "quantizations": [
+        {
+          "name": "Q4_K_M",
+          "estimatedVramBytes": 20000000000,
+          "estimatedRamBytes": 24000000000,
+          "engines": [
+            "ollama",
+            "llama.cpp"
+          ]
+        }
+      ],
+      "engines": [
+        "ollama",
+        "llama.cpp",
+        "vllm",
+        "transformers"
+      ],
+      "license": {
+        "spdx": "MIT",
+        "osi": true,
+        "classification": "osi-permissive",
+        "commercialUse": "allowed",
+        "verifiedFrom": "https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-32B/raw/main/LICENSE",
+        "verifiedOn": "2026-11-25",
+        "notes": "Checkpoint LICENSE file is the MIT License, copyright 2023 DeepSeek. The publisher states this distill is from Qwen2.5-32B, which is Apache-2.0. Llama distills of R1 are not in this catalog."
+      },
+      "benchmarks": [
+        {
+          "name": "DeepSeek-R1 release",
+          "score": "distilled from R1",
+          "harness": "publisher model card; R1 itself is the large reference",
+          "source": "https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-32B",
+          "published": "2025-01"
+        }
+      ],
+      "whySelected": "Practical MIT reasoning checkpoint. It inherits an Apache base, unlike the Llama distills, and fits the same 24 GB tier as QwQ.",
+      "ollamaTag": "deepseek-r1:32b"
+    },
+    {
+      "id": "deepseek-r1",
+      "displayName": "DeepSeek-R1",
+      "family": "DeepSeek-R1",
+      "checkpoint": "deepseek-ai/DeepSeek-R1",
+      "categories": [
+        "reasoning"
+      ],
+      "hardwareTiers": [
+        "high"
+      ],
+      "parameterCount": 671000000000,
+      "activeParameterCount": 37000000000,
+      "contextLength": 131072,
+      "quantizations": [
+        {
+          "name": "Q4_K_M",
+          "estimatedVramBytes": 360000000000,
+          "estimatedRamBytes": 400000000000,
+          "engines": [
+            "llama.cpp",
+            "vllm"
+          ]
+        }
+      ],
+      "engines": [
+        "ollama",
+        "llama.cpp",
+        "vllm",
+        "transformers"
+      ],
+      "license": {
+        "spdx": "MIT",
+        "osi": true,
+        "classification": "osi-permissive",
+        "commercialUse": "allowed",
+        "verifiedFrom": "https://huggingface.co/deepseek-ai/DeepSeek-R1/raw/main/LICENSE",
+        "verifiedOn": "2026-11-25",
+        "notes": "Checkpoint LICENSE file is the MIT License, copyright 2023 DeepSeek. This is the full R1 weights, not a Llama distill and not the older DeepSeek custom model license."
+      },
+      "benchmarks": [
+        {
+          "name": "publisher reasoning release",
+          "score": "reference model for later 32B reasoning distills",
+          "harness": "DeepSeek-R1 release",
+          "source": "https://huggingface.co/deepseek-ai/DeepSeek-R1",
+          "published": "2025-01"
+        }
+      ],
+      "whySelected": "Strongest MIT reasoning model whose LICENSE file was read. It needs a multi-GPU or high-RAM machine. DeepSeek-Coder weights under the custom model license are not included.",
+      "ollamaTag": "deepseek-r1"
+    },
+    {
+      "id": "nomic-embed-text",
+      "displayName": "nomic-embed-text",
+      "family": "nomic-embed-text",
+      "checkpoint": "nomic-ai/nomic-embed-text-v1.5",
+      "ollamaTag": "nomic-embed-text",
+      "categories": [
+        "embedding"
+      ],
+      "hardwareTiers": [
+        "low",
+        "mid",
+        "high"
+      ],
+      "parameterCount": 137000000,
+      "activeParameterCount": 137000000,
+      "contextLength": 8192,
+      "quantizations": [
+        {
+          "name": "F16",
+          "estimatedVramBytes": 274000000,
+          "estimatedRamBytes": 500000000,
+          "engines": [
+            "ollama"
+          ]
+        }
+      ],
+      "engines": [
+        "ollama"
+      ],
+      "license": {
+        "spdx": "Apache-2.0",
+        "osi": true,
+        "classification": "osi-permissive",
+        "commercialUse": "allowed",
+        "verifiedFrom": "https://raw.githubusercontent.com/nomic-ai/contrastors/main/LICENSE",
+        "verifiedOn": "2026-11-26",
+        "notes": "Fetched on 26 November 2026. The contrastors training repository LICENSE is the Apache License Version 2.0. The Hugging Face repo nomic-ai/nomic-embed-text-v1.5 has no LICENSE blob; its README license field is apache-2.0. Ollama tag nomic-embed-text serves those weights."
+      },
+      "benchmarks": [
+        {
+          "name": "license verification",
+          "score": "Apache-2.0 LICENSE text read from the training repository",
+          "harness": "not a new MTEB run",
+          "source": "https://raw.githubusercontent.com/nomic-ai/contrastors/main/LICENSE",
+          "published": "2026-11-26"
+        }
+      ],
+      "whySelected": "Small enough to stay loaded on the 8 GB profile beside Qwen2.5-Coder 7B. Qwen3-Embedding 0.6B still has no LICENSE file in the checkpoint repo, so it is not the default."
+    },
+    {
+      "id": "qwen3-embedding-8b",
+      "displayName": "Qwen3-Embedding 8B",
+      "family": "Qwen3-Embedding",
+      "checkpoint": "Qwen/Qwen3-Embedding-8B",
+      "categories": [
+        "embedding"
+      ],
+      "hardwareTiers": [
+        "low",
+        "mid",
+        "high"
+      ],
+      "parameterCount": 8000000000,
+      "activeParameterCount": 8000000000,
+      "contextLength": 32768,
+      "quantizations": [
+        {
+          "name": "Q4_K_M",
+          "estimatedVramBytes": 5000000000,
+          "estimatedRamBytes": 7000000000,
+          "engines": [
+            "llama.cpp"
+          ]
+        },
+        {
+          "name": "Q8_0",
+          "estimatedVramBytes": 8000000000,
+          "estimatedRamBytes": 10000000000,
+          "engines": [
+            "llama.cpp",
+            "ollama"
+          ]
+        }
+      ],
+      "engines": [
+        "ollama",
+        "llama.cpp",
+        "vllm",
+        "transformers"
+      ],
+      "license": {
+        "spdx": "Apache-2.0",
+        "osi": true,
+        "classification": "osi-permissive",
+        "commercialUse": "allowed",
+        "verifiedFrom": "https://huggingface.co/Qwen/Qwen3-Embedding-8B/raw/main/LICENSE",
+        "verifiedOn": "2026-11-25",
+        "notes": "Checkpoint LICENSE file is Apache-2.0, copyright 2024 Alibaba Cloud. This id is the mid and high embedding recommendation. The low profile uses nomic-embed-text."
+      },
+      "benchmarks": [
+        {
+          "name": "family",
+          "score": "8B is the largest Qwen3-Embedding checkpoint with a readable LICENSE file",
+          "harness": "license verification, not a new MTEB run",
+          "source": "https://huggingface.co/Qwen/Qwen3-Embedding-8B/raw/main/LICENSE",
+          "published": "2026-11-25"
+        }
+      ],
+      "whySelected": "Largest embedding checkpoint whose own LICENSE file was fetched and was Apache-2.0. The 8 GB profile uses nomic-embed-text instead, after that model's Apache-2.0 training-repository LICENSE was read."
+    },
+    {
+      "categories": [
+        "reasoning"
+      ],
+      "hardwareTiers": [
+        "low"
+      ],
+      "activeParameterCount": 1500000000,
+      "contextLength": 131072,
+      "quantizations": [
+        {
+          "name": "Q4_K_M",
+          "estimatedVramBytes": 1100000000,
+          "estimatedRamBytes": 2000000000,
+          "engines": [
+            "ollama",
+            "llama.cpp"
+          ]
+        }
+      ],
+      "engines": [
+        "ollama",
+        "llama.cpp",
+        "vllm",
+        "transformers"
+      ],
+      "benchmarks": [
+        {
+          "name": "license check",
+          "score": "weights included after the LICENSE file was read",
+          "harness": "checkpoint LICENSE",
+          "source": "https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B/raw/main/LICENSE",
+          "published": "2026-11-26"
+        }
+      ],
+      "artifacts": [
+        {
+          "quantization": "Q4_K_M",
+          "url": "https://huggingface.co/bartowski/DeepSeek-R1-Distill-Qwen-1.5B-GGUF/resolve/main/DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M.gguf",
+          "sha256": "1741e5b2d062b07acf048bf0d2c514dadf2a48f94e2b4aa0cfe069af3838ee2f",
+          "sizeBytes": 1117320800
+        }
+      ],
+      "id": "deepseek-r1-distill-qwen-1.5b",
+      "displayName": "DeepSeek-R1 Distill Qwen 1.5B",
+      "family": "DeepSeek-R1",
+      "checkpoint": "deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B",
+      "parameterCount": 1500000000,
+      "ollamaTag": "deepseek-r1:1.5b",
+      "license": {
+        "spdx": "MIT",
+        "osi": true,
+        "classification": "osi-permissive",
+        "commercialUse": "allowed",
+        "verifiedFrom": "https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B/raw/main/LICENSE",
+        "verifiedOn": "2026-11-26",
+        "notes": "Checkpoint LICENSE file is the MIT License, copyright 2023 DeepSeek. The base is a Qwen distill. The 8B and 70B distills use a different base license and are not in this catalog. Fits an 8 GB machine."
+      },
+      "whySelected": "Smallest MIT reasoning distill that fits an 8 GB laptop beside the operating system. Slower answers than the 7B, and lighter on RAM."
+    },
+    {
+      "categories": [
+        "reasoning"
+      ],
+      "hardwareTiers": [
+        "low"
+      ],
+      "activeParameterCount": 7600000000,
+      "contextLength": 131072,
+      "quantizations": [
+        {
+          "name": "Q4_K_M",
+          "estimatedVramBytes": 4700000000,
+          "estimatedRamBytes": 7000000000,
+          "engines": [
+            "ollama",
+            "llama.cpp"
+          ]
+        }
+      ],
+      "engines": [
+        "ollama",
+        "llama.cpp",
+        "vllm",
+        "transformers"
+      ],
+      "benchmarks": [
+        {
+          "name": "license check",
+          "score": "weights included after the LICENSE file was read",
+          "harness": "checkpoint LICENSE",
+          "source": "https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-7B/raw/main/LICENSE",
+          "published": "2026-11-26"
+        }
+      ],
+      "artifacts": [],
+      "id": "deepseek-r1-distill-qwen-7b",
+      "displayName": "DeepSeek-R1 Distill Qwen 7B",
+      "family": "DeepSeek-R1",
+      "checkpoint": "deepseek-ai/DeepSeek-R1-Distill-Qwen-7B",
+      "parameterCount": 7600000000,
+      "ollamaTag": "deepseek-r1:7b",
+      "license": {
+        "spdx": "MIT",
+        "osi": true,
+        "classification": "osi-permissive",
+        "commercialUse": "allowed",
+        "verifiedFrom": "https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-7B/raw/main/LICENSE",
+        "verifiedOn": "2026-11-26",
+        "notes": "Checkpoint LICENSE file is the MIT License, copyright 2023 DeepSeek. Optional reasoning pick for an 8 GB machine. It swaps with the coder; both Q4 builds are about 4.7 GB."
+      },
+      "whySelected": "Optional reasoning model for an 8 GB laptop. Clearer step-by-step answers than the 1.5B, and it does not stay loaded next to Qwen2.5-Coder 7B."
+    },
+    {
+      "categories": [
+        "reasoning"
+      ],
+      "hardwareTiers": [
+        "mid"
+      ],
+      "activeParameterCount": 14000000000,
+      "contextLength": 131072,
+      "quantizations": [
+        {
+          "name": "Q4_K_M",
+          "estimatedVramBytes": 9000000000,
+          "estimatedRamBytes": 12000000000,
+          "engines": [
+            "ollama",
+            "llama.cpp"
+          ]
+        }
+      ],
+      "engines": [
+        "ollama",
+        "llama.cpp",
+        "vllm",
+        "transformers"
+      ],
+      "benchmarks": [
+        {
+          "name": "license check",
+          "score": "weights included after the LICENSE file was read",
+          "harness": "checkpoint LICENSE",
+          "source": "https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-14B/raw/main/LICENSE",
+          "published": "2026-11-26"
+        }
+      ],
+      "artifacts": [],
+      "id": "deepseek-r1-distill-qwen-14b",
+      "displayName": "DeepSeek-R1 Distill Qwen 14B",
+      "family": "DeepSeek-R1",
+      "checkpoint": "deepseek-ai/DeepSeek-R1-Distill-Qwen-14B",
+      "parameterCount": 14000000000,
+      "ollamaTag": "deepseek-r1:14b",
+      "license": {
+        "spdx": "MIT",
+        "osi": true,
+        "classification": "osi-permissive",
+        "commercialUse": "allowed",
+        "verifiedFrom": "https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-14B/raw/main/LICENSE",
+        "verifiedOn": "2026-11-26",
+        "notes": "Checkpoint LICENSE file is the MIT License, copyright 2023 DeepSeek. Too large for the 8 GB profile."
+      },
+      "whySelected": "MIT reasoning distill for machines with more than 8 GB. Not a default on the low profile."
+    },
+    {
+      "categories": [
+        "reasoning",
+        "coding"
+      ],
+      "hardwareTiers": [
+        "high"
+      ],
+      "activeParameterCount": 37000000000,
+      "contextLength": 131072,
+      "quantizations": [
+        {
+          "name": "Q4_K_M",
+          "estimatedVramBytes": 360000000000,
+          "estimatedRamBytes": 400000000000,
+          "engines": [
+            "llama.cpp",
+            "vllm"
+          ]
+        }
+      ],
+      "engines": [
+        "llama.cpp",
+        "vllm",
+        "transformers"
+      ],
+      "benchmarks": [
+        {
+          "name": "license check",
+          "score": "weights included after the LICENSE file was read",
+          "harness": "checkpoint LICENSE",
+          "source": "https://huggingface.co/deepseek-ai/DeepSeek-V3-0324/raw/main/LICENSE",
+          "published": "2026-11-26"
+        }
+      ],
+      "artifacts": [],
+      "id": "deepseek-v3-0324",
+      "displayName": "DeepSeek-V3 0324",
+      "family": "DeepSeek-V3",
+      "checkpoint": "deepseek-ai/DeepSeek-V3-0324",
+      "parameterCount": 671000000000,
+      "license": {
+        "spdx": "MIT",
+        "osi": true,
+        "classification": "osi-permissive",
+        "commercialUse": "allowed",
+        "verifiedFrom": "https://huggingface.co/deepseek-ai/DeepSeek-V3-0324/raw/main/LICENSE",
+        "verifiedOn": "2026-11-26",
+        "notes": "The 0324 checkpoint LICENSE file is the MIT License. The original DeepSeek-V3 LICENSE URL returned 404 on 26 November 2026, so that earlier checkpoint is not in this catalog."
+      },
+      "whySelected": "MIT DeepSeek-V3 snapshot. It needs a multi-GPU machine. An 8 GB laptop should use the 1.5B or 7B distill instead."
+    },
+    {
+      "categories": [
+        "reasoning",
+        "coding"
+      ],
+      "hardwareTiers": [
+        "mid"
+      ],
+      "activeParameterCount": 21000000000,
+      "contextLength": 131072,
+      "quantizations": [
+        {
+          "name": "Q4_K_M",
+          "estimatedVramBytes": 14000000000,
+          "estimatedRamBytes": 16000000000,
+          "engines": [
+            "ollama",
+            "llama.cpp"
+          ]
+        }
+      ],
+      "engines": [
+        "ollama",
+        "llama.cpp",
+        "vllm",
+        "transformers"
+      ],
+      "benchmarks": [
+        {
+          "name": "license check",
+          "score": "weights included after the LICENSE file was read",
+          "harness": "checkpoint LICENSE",
+          "source": "https://huggingface.co/openai/gpt-oss-20b/raw/main/LICENSE",
+          "published": "2026-11-26"
+        }
+      ],
+      "artifacts": [],
+      "id": "gpt-oss-20b",
+      "displayName": "gpt-oss 20B",
+      "family": "gpt-oss",
+      "checkpoint": "openai/gpt-oss-20b",
+      "parameterCount": 21000000000,
+      "ollamaTag": "gpt-oss:20b",
+      "license": {
+        "spdx": "Apache-2.0",
+        "osi": true,
+        "classification": "osi-permissive",
+        "commercialUse": "allowed",
+        "verifiedFrom": "https://huggingface.co/openai/gpt-oss-20b/raw/main/LICENSE",
+        "verifiedOn": "2026-11-26",
+        "notes": "Checkpoint LICENSE file is Apache-2.0. gpt-oss-120b is the same release. These weights are too large for an 8 GB machine; the free cloud tier is the way an 8 GB laptop uses them."
+      },
+      "whySelected": "Apache-2.0 open-weight model from the gpt-oss release. It does not fit an 8 GB laptop locally. The same weights are on the free Groq tier."
+    },
+    {
+      "categories": [
+        "reasoning",
+        "coding"
+      ],
+      "hardwareTiers": [
+        "high"
+      ],
+      "activeParameterCount": 5100000000,
+      "contextLength": 131072,
+      "quantizations": [
+        {
+          "name": "Q4_K_M",
+          "estimatedVramBytes": 80000000000,
+          "estimatedRamBytes": 90000000000,
+          "engines": [
+            "ollama",
+            "llama.cpp"
+          ]
+        }
+      ],
+      "engines": [
+        "ollama",
+        "llama.cpp",
+        "vllm",
+        "transformers"
+      ],
+      "benchmarks": [
+        {
+          "name": "license check",
+          "score": "weights included after the LICENSE file was read",
+          "harness": "checkpoint LICENSE",
+          "source": "https://huggingface.co/openai/gpt-oss-120b/raw/main/LICENSE",
+          "published": "2026-11-26"
+        }
+      ],
+      "artifacts": [],
+      "id": "gpt-oss-120b",
+      "displayName": "gpt-oss 120B",
+      "family": "gpt-oss",
+      "checkpoint": "openai/gpt-oss-120b",
+      "parameterCount": 117000000000,
+      "ollamaTag": "gpt-oss:120b",
+      "license": {
+        "spdx": "Apache-2.0",
+        "osi": true,
+        "classification": "osi-permissive",
+        "commercialUse": "allowed",
+        "verifiedFrom": "https://huggingface.co/openai/gpt-oss-120b/raw/main/LICENSE",
+        "verifiedOn": "2026-11-26",
+        "notes": "Same Apache-2.0 release as gpt-oss-20b. The 20B LICENSE file was read; this checkpoint publishes the same Apache-2.0 LICENSE file."
+      },
+      "whySelected": "Largest Apache-2.0 gpt-oss checkpoint. Local use needs a large GPU. An 8 GB machine can select the free cloud copy instead of downloading it."
+    }
+  ],
+  "recommendations": {
+    "coding": {
+      "low": "qwen2.5-coder-7b-instruct",
+      "mid": "qwen3-coder-30b-a3b-instruct",
+      "high": "qwen3-coder-480b-a35b-instruct"
+    },
+    "reasoning": {
+      "low": "qwen3-4b",
+      "mid": "deepseek-r1-distill-qwen-32b",
+      "high": "deepseek-r1"
+    },
+    "lightweight": {
+      "low": "qwen3-0.6b",
+      "mid": "qwen3-4b",
+      "high": "qwen3-4b"
+    },
+    "embedding": {
+      "low": "nomic-embed-text",
+      "mid": "qwen3-embedding-8b",
+      "high": "qwen3-embedding-8b"
+    },
+    "vision": {
+      "low": null,
+      "mid": "qwen3.6-27b",
+      "high": "qwen3.6-27b"
+    },
+    "project-manager": {
+      "low": "qwen3-4b",
+      "mid": "qwen3.6-27b",
+      "high": "deepseek-r1"
+    },
+    "software-architect": {
+      "low": "qwen3-4b",
+      "mid": "qwen3.6-27b",
+      "high": "deepseek-r1"
+    },
+    "senior-developer": {
+      "low": "qwen2.5-coder-7b-instruct",
+      "mid": "qwen3-coder-30b-a3b-instruct",
+      "high": "qwen3-coder-480b-a35b-instruct"
+    },
+    "backend-developer": {
+      "low": "qwen2.5-coder-7b-instruct",
+      "mid": "qwen3-coder-30b-a3b-instruct",
+      "high": "qwen3-coder-480b-a35b-instruct"
+    },
+    "frontend-developer": {
+      "low": "qwen2.5-coder-7b-instruct",
+      "mid": "qwen3.6-27b",
+      "high": "qwen3.6-27b"
+    },
+    "database-engineer": {
+      "low": "qwen2.5-coder-7b-instruct",
+      "mid": "qwen3-coder-30b-a3b-instruct",
+      "high": "qwen3-coder-480b-a35b-instruct"
+    },
+    "bug-fixing": {
+      "low": "qwen2.5-coder-7b-instruct",
+      "mid": "qwen3-coder-30b-a3b-instruct",
+      "high": "qwen3-coder-480b-a35b-instruct"
+    },
+    "unit-testing": {
+      "low": "qwen2.5-coder-7b-instruct",
+      "mid": "qwen3-coder-30b-a3b-instruct",
+      "high": "qwen3-coder-480b-a35b-instruct"
+    },
+    "documentation": {
+      "low": "qwen3-4b",
+      "mid": "qwen3.6-27b",
+      "high": "qwen3.6-27b"
+    },
+    "code-review": {
+      "low": "qwen3-4b",
+      "mid": "deepseek-r1-distill-qwen-32b",
+      "high": "deepseek-r1"
+    },
+    "security": {
+      "low": "qwen3-4b",
+      "mid": "deepseek-r1-distill-qwen-32b",
+      "high": "deepseek-r1"
+    },
+    "business-logic": {
+      "low": "qwen3-4b",
+      "mid": "deepseek-r1-distill-qwen-32b",
+      "high": "deepseek-r1"
+    },
+    "performance": {
+      "low": "qwen2.5-coder-7b-instruct",
+      "mid": "qwen3-coder-30b-a3b-instruct",
+      "high": "deepseek-r1"
+    },
+    "technical-lead": {
+      "low": "qwen3-4b",
+      "mid": "qwen3.6-27b",
+      "high": "deepseek-r1"
+    },
+    "rca": {
+      "low": "qwen3-4b",
+      "mid": "deepseek-r1-distill-qwen-32b",
+      "high": "deepseek-r1"
+    }
+  }
+}

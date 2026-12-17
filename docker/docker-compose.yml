@@ -1,0 +1,16 @@
+services:
+  harbor-api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    ports:
+      - "127.0.0.1:8765:8765"
+    environment:
+      HARBOR_HOST: 0.0.0.0
+      HARBOR_ALLOW_REMOTE: "1"
+      HARBOR_DATA_DIR: /data
+    volumes:
+      - harbor-data:/data
+
+volumes:
+  harbor-data:

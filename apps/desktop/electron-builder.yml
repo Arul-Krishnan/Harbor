@@ -1,0 +1,39 @@
+appId: dev.harbor.desktop
+productName: Harbor
+executableName: harbor
+copyright: Copyright 2026 Harbor contributors
+directories:
+  output: release
+files:
+  - out/**/*
+  - package.json
+asar: true
+asarUnpack:
+  - "**/*.node"
+  - "**/node-pty/**"
+  - "**/typescript-language-server/**"
+  - "**/typescript/**"
+  - "**/vscode-langservers-extracted/**"
+  - "**/pyright/**"
+  - "out/renderer/assets/**"
+extraResources:
+  - from: resources/backend
+    to: backend
+  - from: resources/backend-src
+    to: backend-src
+  - from: resources/setup
+    to: setup
+linux:
+  target:
+    - target: AppImage
+      arch:
+        - x64
+  category: Development
+  artifactName: harbor-${version}-linux.${ext}
+win:
+  target:
+    - target: zip
+      arch:
+        - x64
+  artifactName: harbor-${version}-windows-portable.${ext}
+npmRebuild: false

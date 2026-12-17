@@ -1,0 +1,58 @@
+appId: dev.harbor.desktop
+productName: Harbor
+executableName: harbor
+copyright: Copyright 2026 Harbor contributors
+
+directories:
+  output: release
+
+files:
+  - out/**/*
+  - package.json
+  - node_modules/node-pty/**/*
+  - node_modules/pyright/**/*
+  - node_modules/typescript-language-server/**/*
+  - node_modules/typescript/**/*
+  - node_modules/vscode-langservers-extracted/**/*
+
+asar: true
+asarUnpack:
+  - "**/*.node"
+  - "**/node-pty/**"
+  - "**/typescript-language-server/**"
+  - "**/typescript/**"
+  - "**/vscode-langservers-extracted/**"
+  - "**/pyright/**"
+  - "out/renderer/assets/**"
+
+extraResources:
+  - from: resources/backend-src
+    to: backend-src
+  - from: resources/setup
+    to: setup
+  - from: resources/windows-python
+    to: windows-python
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: zip
+      arch:
+        - x64
+  artifactName: harbor-${version}-windows-portable.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  menuCategory: Harbor
+  artifactName: harbor-${version}-windows-setup.${ext}
+  include: build/installer.nsh
+  runAfterFinish: false
+  deleteAppDataOnUninstall: false
+
+npmRebuild: false

@@ -1,0 +1,7 @@
+packages:
+  - "apps/desktop"
+  - "packages/contracts"
+allowBuilds:
+  core-js: true
+  electron-winstaller: true
+  node-pty: true

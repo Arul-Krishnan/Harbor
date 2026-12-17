@@ -1,0 +1,10 @@
+{
+  "status": "ok",
+  "version": "0.1.0",
+  "service": "harbor-backend",
+  "phase": 1,
+  "offlineCapable": true,
+  "uptimeSeconds": 1.5,
+  "database": "ok",
+  "bindHost": "127.0.0.1"
+}

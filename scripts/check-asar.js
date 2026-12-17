@@ -1,0 +1,11 @@
+const fs = require("fs");
+const asar = "C:/Users/901018/AppData/Local/Programs/Harbor/resources/app.asar";
+const buf = fs.readFileSync(asar);
+const headerSize = buf.readUInt32LE(12);
+const header = buf.slice(16, 16 + headerSize).toString("utf8");
+const hasPkg = header.includes('"package.json"');
+const mainMatch = header.match(/"main"\s*:\s*"([^"]+)"/);
+console.log("asar size:", buf.length);
+console.log("has package.json:", hasPkg);
+console.log("main field:", mainMatch ? mainMatch[1] : "NOT FOUND");
+if (!hasPkg) process.exit(1);

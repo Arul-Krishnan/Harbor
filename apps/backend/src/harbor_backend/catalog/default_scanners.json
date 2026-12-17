@@ -1,0 +1,158 @@
+{
+  "policy": "osi-including-copyleft",
+  "scanners": [
+    {
+      "id": "opengrep",
+      "displayName": "OpenGrep",
+      "kind": "sast",
+      "defaultEnabled": true,
+      "license": {
+        "spdx": "LGPL-2.1-only",
+        "osi": true,
+        "classification": "osi-copyleft",
+        "commercialUse": "allowed",
+        "verifiedFrom": "https://github.com/opengrep/opengrep/blob/main/LICENSE",
+        "verifiedOn": "2026-11-25",
+        "notes": "Engine LICENSE is LGPL-2.1. opengrep-rules and semgrep-rules add a Commons Clause or the Semgrep Rules License and are not default rule packs."
+      },
+      "invocation": "Separate executable. Default rules must be OSI-licensed local files, not the Semgrep registry.",
+      "notes": "Preferred SAST default because the engine stays LGPL after Semgrep moved rules to a non-OSI license."
+    },
+    {
+      "id": "trivy",
+      "displayName": "Trivy",
+      "kind": "dependencies",
+      "defaultEnabled": true,
+      "license": {
+        "spdx": "Apache-2.0",
+        "osi": true,
+        "classification": "osi-permissive",
+        "commercialUse": "allowed",
+        "verifiedFrom": "https://raw.githubusercontent.com/aquasecurity/trivy/main/LICENSE",
+        "verifiedOn": "2026-11-25",
+        "notes": "LICENSE file is Apache-2.0. Vulnerability database updates need a network and are a separate data set."
+      },
+      "invocation": "Separate executable. Offline scans use the last downloaded database.",
+      "notes": "Default dependency and image scanner."
+    },
+    {
+      "id": "gitleaks",
+      "displayName": "Gitleaks",
+      "kind": "secrets",
+      "defaultEnabled": true,
+      "license": {
+        "spdx": "MIT",
+        "osi": true,
+        "classification": "osi-permissive",
+        "commercialUse": "allowed",
+        "verifiedFrom": "https://raw.githubusercontent.com/gitleaks/gitleaks/master/LICENSE",
+        "verifiedOn": "2026-11-25",
+        "notes": "LICENSE file is the MIT License."
+      },
+      "invocation": "Separate executable with its shipped rules.",
+      "notes": "Default secret scanner."
+    },
+    {
+      "id": "spotbugs",
+      "displayName": "SpotBugs",
+      "kind": "sast",
+      "defaultEnabled": true,
+      "license": {
+        "spdx": "LGPL-2.1-only",
+        "osi": true,
+        "classification": "osi-copyleft",
+        "commercialUse": "allowed",
+        "verifiedFrom": "https://raw.githubusercontent.com/spotbugs/spotbugs/master/LICENSE",
+        "verifiedOn": "2026-11-25",
+        "notes": "LICENSE file is the GNU LGPL 2.1. Find Security Bugs is a separate plugin and must be checked on its own before it is enabled."
+      },
+      "invocation": "Separate JVM process against compiled bytecode.",
+      "notes": "Default JVM bytecode scanner."
+    },
+    {
+      "id": "eslint",
+      "displayName": "ESLint",
+      "kind": "lint",
+      "defaultEnabled": true,
+      "license": {
+        "spdx": "MIT",
+        "osi": true,
+        "classification": "osi-permissive",
+        "commercialUse": "allowed",
+        "verifiedFrom": "https://raw.githubusercontent.com/eslint/eslint/main/LICENSE",
+        "verifiedOn": "2026-11-25",
+        "notes": "LICENSE file is the MIT License, copyright OpenJS Foundation and other contributors. Shareable configs have their own licenses."
+      },
+      "invocation": "Project-local ESLint with the repository's own config.",
+      "notes": "Default JavaScript and TypeScript linter."
+    },
+    {
+      "id": "dependency-check",
+      "displayName": "OWASP Dependency-Check",
+      "kind": "dependencies",
+      "defaultEnabled": true,
+      "license": {
+        "spdx": "Apache-2.0",
+        "osi": true,
+        "classification": "osi-permissive",
+        "commercialUse": "allowed",
+        "verifiedFrom": "https://raw.githubusercontent.com/jeremylong/DependencyCheck/main/LICENSE.txt",
+        "verifiedOn": "2026-11-25",
+        "notes": "LICENSE.txt is Apache-2.0. NVD data updates need a network."
+      },
+      "invocation": "Separate CLI. Offline mode uses the cached NVD data.",
+      "notes": "Default known-vulnerability check alongside Trivy."
+    },
+    {
+      "id": "semgrep-ce",
+      "displayName": "Semgrep Community Edition engine",
+      "kind": "sast",
+      "defaultEnabled": false,
+      "license": {
+        "spdx": "LGPL-2.1-only",
+        "osi": true,
+        "classification": "osi-copyleft",
+        "commercialUse": "allowed",
+        "verifiedFrom": "https://docs.semgrep.dev/licensing",
+        "verifiedOn": "2026-11-25",
+        "notes": "The engine is LGPL-2.1. Semgrep-maintained registry rules are Semgrep Rules License v1.0 and are not an OSI license. Do not enable those rules under the default policy."
+      },
+      "invocation": "Optional engine. OSI rule files only.",
+      "notes": "Optional alternative to OpenGrep. Not a default because the rules people usually pair with it are not OSI."
+    },
+    {
+      "id": "codeql",
+      "displayName": "CodeQL CLI",
+      "kind": "sast",
+      "defaultEnabled": false,
+      "license": {
+        "spdx": null,
+        "osi": false,
+        "classification": "proprietary",
+        "commercialUse": "restricted",
+        "verifiedFrom": "https://github.com/github/codeql-cli-binaries/blob/main/LICENSE.md",
+        "verifiedOn": "2026-11-25",
+        "notes": "GitHub CodeQL terms. Without a paid GitHub Code Security license, use is limited to research, demos, and OSI-licensed open-source code. Not an OSI license."
+      },
+      "invocation": "Not enabled by default. A later phase must show the terms before a run.",
+      "notes": "Optional and non-default."
+    },
+    {
+      "id": "sonarqube-community",
+      "displayName": "SonarQube Community Build",
+      "kind": "sast",
+      "defaultEnabled": false,
+      "license": {
+        "spdx": "LGPL-3.0-only",
+        "osi": false,
+        "classification": "source-available",
+        "commercialUse": "restricted",
+        "verifiedFrom": "https://www.sonarsource.com/license/",
+        "verifiedOn": "2026-11-25",
+        "notes": "Community Build source without analyzers is LGPL-3.0. Since 29 November 2024 the bundled analyzers are Sonar Source-Available License 1.0, which is not OSI. The catalog treats the product as source-available because the analyzers are what a scan runs."
+      },
+      "invocation": "Not enabled by default. Requires a local JVM server.",
+      "notes": "Optional and non-default."
+    }
+  ]
+}
