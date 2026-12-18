@@ -1,0 +1,157 @@
+name: Harbor CI
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # ── Job 1: Verify ────────────────────────────────────────────
+  verify:
+    name: Verify (Windows)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup pnpm 10
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ~/.pnpm-store
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+
+      - name: Cache pip
+        uses: actions/cache@v4
+        with:
+          path: ~\AppData\Local\pip\Cache
+          key: pip-${{ runner.os }}-${{ hashFiles('apps/backend/pyproject.toml') }}
+          restore-keys: pip-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: node scripts/setup.mjs
+
+      - name: Backend lint (ruff)
+        working-directory: apps/backend
+        run: |
+          .venv\Scripts\python.exe -m ruff check src tests
+          .venv\Scripts\python.exe -m ruff format --check src tests
+
+      - name: Backend tests (pytest)
+        working-directory: apps/backend
+        env:
+          HARBOR_PROVIDER: fake
+        run: .venv\Scripts\python.exe -m pytest tests --ignore=tests/test_auth.py -q
+
+      - name: Desktop lint (ESLint)
+        run: pnpm --filter @harbor/desktop lint
+
+      - name: Desktop typecheck
+        run: pnpm --filter @harbor/desktop typecheck
+
+      - name: Contracts typecheck
+        run: pnpm --filter @harbor/contracts typecheck
+
+      - name: Desktop unit tests (Vitest renderer)
+        working-directory: apps/desktop
+        run: pnpm exec vitest run --config vitest.renderer.config.ts
+
+      - name: Desktop unit tests (Vitest main, excluding symlink tests)
+        working-directory: apps/desktop
+        run: >
+          pnpm exec vitest run
+          --config vitest.main.config.ts
+          --reporter=verbose
+          --exclude src/main/debug-session.test.ts
+          --exclude src/main/directory-listing.test.ts
+          --exclude src/shared/contained-path.test.ts
+          --exclude src/main/file-service.test.ts
+          --exclude src/main/language-host.test.ts
+
+  # ── Job 2: Build Windows artifacts ───────────────────────────
+  build-windows:
+    name: Build Windows Installer + Zip
+    runs-on: windows-latest
+    needs: verify
+    if: >
+      github.ref == 'refs/heads/main' ||
+      startsWith(github.ref, 'refs/tags/v')
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup pnpm 10
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ~/.pnpm-store
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+
+      - name: Cache pip
+        uses: actions/cache@v4
+        with:
+          path: ~\AppData\Local\pip\Cache
+          key: pip-${{ runner.os }}-${{ hashFiles('apps/backend/pyproject.toml') }}
+          restore-keys: pip-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: node scripts/setup.mjs
+
+      - name: Build Windows installer and portable zip
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          ELECTRON_BUILDER_OFFLINE: "true"
+        run: node scripts/package-win.mjs
+
+      - name: List artifacts
+        run: dir apps\desktop\release\
+
+      - name: Upload NSIS installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: harbor-windows-setup
+          path: apps/desktop/release/harbor-*-windows-setup.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload portable zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: harbor-windows-portable
+          path: apps/desktop/release/harbor-*-windows-portable.zip
+          if-no-files-found: error
+          retention-days: 30

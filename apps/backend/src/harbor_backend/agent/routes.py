@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
-import time
 from collections.abc import AsyncGenerator
 from typing import Any
 from uuid import uuid4
@@ -76,13 +75,14 @@ async def agent_run(
     def emit(event: str, data: dict[str, Any]) -> None:
         nonlocal event_id_counter
         event_id_counter += 1
-        loop.call_soon_threadsafe(queue.put_nowait, {
-            "event": event, "data": data, "id": event_id_counter
-        })
+        loop.call_soon_threadsafe(
+            queue.put_nowait, {"event": event, "data": data, "id": event_id_counter}
+        )
 
     def save_fact(fact: str) -> None:
         async def _save() -> None:
             await memory_store.save(str(root), fact, to_iso(clock.now()))
+
         loop.call_soon_threadsafe(lambda: asyncio.ensure_future(_save()))
 
     initial: AgentState = {
@@ -120,16 +120,21 @@ async def agent_run(
             graph.invoke(initial, config)
         except Exception as exc:
             from harbor_backend.agent.errors import classify_error, log_stage_error
+
             log_stage_error("run", exc, run_id)
             info = classify_error(exc)
             loop.call_soon_threadsafe(
                 queue.put_nowait,
-                {"event": "error", "data": {
-                    "message": info["message"],
-                    "errorType": info["type"],
-                    "fix": info["fix"],
-                    "stage": "unknown",
-                }, "id": 0},
+                {
+                    "event": "error",
+                    "data": {
+                        "message": info["message"],
+                        "errorType": info["type"],
+                        "fix": info["fix"],
+                        "stage": "unknown",
+                    },
+                    "id": 0,
+                },
             )
         finally:
             loop.call_soon_threadsafe(queue.put_nowait, None)
@@ -141,7 +146,7 @@ async def agent_run(
         while True:
             try:
                 item = await asyncio.wait_for(queue.get(), timeout=heartbeat_interval)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 yield ": heartbeat\n\n"
                 continue
             if item is None:
@@ -205,31 +210,39 @@ async def agent_resume(
     def resume_graph() -> None:
         try:
             from langgraph.types import Command
+
             graph.invoke(Command(resume=value), config)
         except Exception as exc:
             from harbor_backend.agent.errors import classify_error, log_stage_error
+
             log_stage_error("resume", exc, run_id)
             info = classify_error(exc)
             loop.call_soon_threadsafe(
                 queue.put_nowait,
-                {"event": "error", "data": {
-                    "message": info["message"],
-                    "errorType": info["type"],
-                    "fix": info["fix"],
-                    "stage": "unknown",
-                }, "id": 0},
+                {
+                    "event": "error",
+                    "data": {
+                        "message": info["message"],
+                        "errorType": info["type"],
+                        "fix": info["fix"],
+                        "stage": "unknown",
+                    },
+                    "id": 0,
+                },
             )
         finally:
             loop.call_soon_threadsafe(queue.put_nowait, None)
 
     async def stream() -> AsyncGenerator[str, None]:
         nonlocal event_id_counter
+        # Emit run_start with existing run_id so frontend reconnects correctly
+        yield _sse("run_start", {"runId": run_id})
         future = loop.run_in_executor(None, resume_graph)
         heartbeat_interval = 15.0
         while True:
             try:
                 item = await asyncio.wait_for(queue.get(), timeout=heartbeat_interval)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 yield ": heartbeat\n\n"
                 continue
             if item is None:
@@ -282,14 +295,17 @@ async def agent_stop(
             # Resume the graph with stopped=True via the existing resume mechanism
             # We do this by posting a resume with value=False (deny) which unblocks interrupt
             loop = asyncio.get_event_loop()
+
             def _resume_stopped() -> None:
                 try:
                     from langgraph.types import Command
+
                     graph.invoke(Command(resume=False), config)
                 except Exception:
                     pass
                 finally:
                     loop.call_soon_threadsafe(queue.put_nowait, None)
+
             loop.run_in_executor(None, _resume_stopped)
 
     _RUNS.pop(run_id, None)
@@ -297,6 +313,7 @@ async def agent_stop(
 
 
 # ── Project memory ────────────────────────────────────────────────────────────
+
 
 @router.get("/agent/memory")
 async def list_memory(
@@ -337,6 +354,7 @@ async def add_memory(
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
+
 
 def _sse(event: str, data: dict[str, Any]) -> str:
     return f"event: {event}\ndata: {json.dumps(data)}\n\n"

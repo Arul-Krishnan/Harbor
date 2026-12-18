@@ -3,18 +3,16 @@ autocomplete debounce/cancel, indexing incremental, MCP tool permissioning."""
 
 from __future__ import annotations
 
-import json
-import time
-
 import pytest
 from fastapi.testclient import TestClient
-from conftest import auth_header
 
+from conftest import auth_header
 
 # ── Bot config schema ─────────────────────────────────────────────────────────
 
+
 def test_bot_schema_valid() -> None:
-    from harbor_backend.bots.schema import BotDefinition, BotFallbackChain, BotApprovalPolicy
+    from harbor_backend.bots.schema import BotApprovalPolicy, BotDefinition, BotFallbackChain
 
     bot = BotDefinition(
         id="my-bot",
@@ -49,8 +47,9 @@ def test_bot_schema_valid() -> None:
 
 
 def test_bot_schema_invalid_id() -> None:
-    from harbor_backend.bots.schema import BotDefinition
     import pydantic
+
+    from harbor_backend.bots.schema import BotDefinition
 
     with pytest.raises(pydantic.ValidationError):
         BotDefinition(
@@ -58,13 +57,20 @@ def test_bot_schema_invalid_id() -> None:
             name="Bad",
             systemPrompt="",
             modelChain={"primary": "", "fallbacks": []},
-            approvalPolicy={"autonomy": "ask", "maxSteps": 5, "maxCostUsd": 0.1, "maxTimeSeconds": 60, "requireApprovalForWrites": False},
+            approvalPolicy={
+                "autonomy": "ask",
+                "maxSteps": 5,
+                "maxCostUsd": 0.1,
+                "maxTimeSeconds": 60,
+                "requireApprovalForWrites": False,
+            },
         )
 
 
 def test_bot_schema_temperature_bounds() -> None:
-    from harbor_backend.bots.schema import BotDefinition
     import pydantic
+
+    from harbor_backend.bots.schema import BotDefinition
 
     with pytest.raises(pydantic.ValidationError):
         BotDefinition(
@@ -73,11 +79,18 @@ def test_bot_schema_temperature_bounds() -> None:
             systemPrompt="",
             temperature=3.0,  # > 2.0
             modelChain={"primary": "", "fallbacks": []},
-            approvalPolicy={"autonomy": "ask", "maxSteps": 5, "maxCostUsd": 0.1, "maxTimeSeconds": 60, "requireApprovalForWrites": False},
+            approvalPolicy={
+                "autonomy": "ask",
+                "maxSteps": 5,
+                "maxCostUsd": 0.1,
+                "maxTimeSeconds": 60,
+                "requireApprovalForWrites": False,
+            },
         )
 
 
 # ── Supervisor routing and subagent budgets ───────────────────────────────────
+
 
 def test_supervisor_sequential_routing(tmp_path) -> None:  # type: ignore[no-untyped-def]
     from harbor_backend.orchestration.graph import FakeModel
@@ -85,11 +98,32 @@ def test_supervisor_sequential_routing(tmp_path) -> None:  # type: ignore[no-unt
     from harbor_backend.supervisor.schema import TeamRunStep
 
     steps = [
-        TeamRunStep(id="s1", kind="sequential", agentIds=[], botIds=["coder"], maxRounds=1, description="code"),
-        TeamRunStep(id="s2", kind="sequential", agentIds=[], botIds=["reviewer"], maxRounds=1, description="review"),
+        TeamRunStep(
+            id="s1",
+            kind="sequential",
+            agentIds=[],
+            botIds=["coder"],
+            maxRounds=1,
+            description="code",
+        ),
+        TeamRunStep(
+            id="s2",
+            kind="sequential",
+            agentIds=[],
+            botIds=["reviewer"],
+            maxRounds=1,
+            description="review",
+        ),
     ]
     model = FakeModel()
-    result = run_team(steps=steps, prompt="Build a feature", root=str(tmp_path), model=model, model_id="", bot_system_prompts={})
+    result = run_team(
+        steps=steps,
+        prompt="Build a feature",
+        root=str(tmp_path),
+        model=model,
+        model_id="",
+        bot_system_prompts={},
+    )
     assert result["status"] == "done"
     assert len(result["results"]) == 2
     assert result["results"][0]["agentId"] == "coder"
@@ -101,9 +135,25 @@ def test_supervisor_budget_tracking(tmp_path) -> None:  # type: ignore[no-untype
     from harbor_backend.supervisor.runner import run_team
     from harbor_backend.supervisor.schema import TeamRunStep
 
-    steps = [TeamRunStep(id="s1", kind="sequential", agentIds=[], botIds=["coder"], maxRounds=1, description="code")]
+    steps = [
+        TeamRunStep(
+            id="s1",
+            kind="sequential",
+            agentIds=[],
+            botIds=["coder"],
+            maxRounds=1,
+            description="code",
+        )
+    ]
     model = FakeModel()
-    result = run_team(steps=steps, prompt="test", root=str(tmp_path), model=model, model_id="", bot_system_prompts={})
+    result = run_team(
+        steps=steps,
+        prompt="test",
+        root=str(tmp_path),
+        model=model,
+        model_id="",
+        bot_system_prompts={},
+    )
     # FakeModel returns 4 prompt + 6 completion tokens per call
     assert result["promptTokens"] >= 4
     assert result["completionTokens"] >= 6
@@ -123,11 +173,28 @@ def test_supervisor_failed_subagent_continues(tmp_path) -> None:  # type: ignore
             self.__class__._calls += 1
             # Raise a no-retry error so it fails immediately
             from harbor_backend.providers.http import HttpClientError
+
             raise HttpClientError("Model 'x' isn't installed.", 404)
 
-    steps = [TeamRunStep(id="s1", kind="sequential", agentIds=[], botIds=["coder"], maxRounds=1, description="code")]
+    steps = [
+        TeamRunStep(
+            id="s1",
+            kind="sequential",
+            agentIds=[],
+            botIds=["coder"],
+            maxRounds=1,
+            description="code",
+        )
+    ]
     model = AlwaysFailModel()
-    result = run_team(steps=steps, prompt="test", root=str(tmp_path), model=model, model_id="", bot_system_prompts={})
+    result = run_team(
+        steps=steps,
+        prompt="test",
+        root=str(tmp_path),
+        model=model,
+        model_id="",
+        bot_system_prompts={},
+    )
     assert result["status"] == "failed"
     assert result["results"][0]["status"] == "failed"
     assert result["results"][0]["error"] is not None
@@ -135,14 +202,29 @@ def test_supervisor_failed_subagent_continues(tmp_path) -> None:  # type: ignore
 
 # ── Workflow save/load ────────────────────────────────────────────────────────
 
+
 def test_workflow_save_and_load(client: TestClient) -> None:
     wf = {
         "id": "phase8-wf",
         "name": "Phase 8 Workflow",
         "description": "Test workflow",
         "steps": [
-            {"id": "plan", "kind": "sequential", "agentIds": [], "botIds": ["architect"], "maxRounds": 1, "description": "Plan"},
-            {"id": "code", "kind": "sequential", "agentIds": [], "botIds": ["coder"], "maxRounds": 1, "description": "Code"},
+            {
+                "id": "plan",
+                "kind": "sequential",
+                "agentIds": [],
+                "botIds": ["architect"],
+                "maxRounds": 1,
+                "description": "Plan",
+            },
+            {
+                "id": "code",
+                "kind": "sequential",
+                "agentIds": [],
+                "botIds": ["coder"],
+                "maxRounds": 1,
+                "description": "Code",
+            },
         ],
     }
     r = client.put("/api/v1/supervisor/workflows/phase8-wf", json=wf, headers=auth_header())
@@ -163,6 +245,7 @@ def test_workflow_save_and_load(client: TestClient) -> None:
 
 
 # ── Autocomplete debounce/cancel ──────────────────────────────────────────────
+
 
 def test_autocomplete_returns_completion(client: TestClient) -> None:
     """Autocomplete endpoint returns a completion string (may be empty with fake provider)."""
@@ -203,6 +286,7 @@ def test_autocomplete_strips_fim_tokens(client: TestClient) -> None:
 
 # ── Indexing incremental updates ──────────────────────────────────────────────
 
+
 def test_index_incremental(client: TestClient, tmp_path) -> None:  # type: ignore[no-untyped-def]
     """Index a folder, add a file, re-index, and verify chunk count increases."""
     # Create initial file
@@ -213,7 +297,9 @@ def test_index_incremental(client: TestClient, tmp_path) -> None:  # type: ignor
     chunks1 = r1.json().get("chunkCount", 0)
 
     # Add another file
-    (tmp_path / "world.py").write_text("def world():\n    return 'hello'\n\ndef greet(name):\n    return f'Hello {name}'\n")
+    (tmp_path / "world.py").write_text(
+        "def world():\n    return 'hello'\n\ndef greet(name):\n    return f'Hello {name}'\n"
+    )
 
     r2 = client.post("/api/v1/index", json={"root": str(tmp_path)}, headers=auth_header())
     assert r2.status_code == 200
@@ -224,13 +310,17 @@ def test_index_incremental(client: TestClient, tmp_path) -> None:  # type: ignor
 
 
 def test_index_search_returns_context(client: TestClient, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    (tmp_path / "utils.py").write_text("def add(a, b):\n    return a + b\n\ndef subtract(a, b):\n    return a - b\n")
+    (tmp_path / "utils.py").write_text(
+        "def add(a, b):\n    return a + b\n\ndef subtract(a, b):\n    return a - b\n"
+    )
     r = client.post("/api/v1/index", json={"root": str(tmp_path)}, headers=auth_header())
     assert r.status_code == 200
     scan_id = r.json().get("id")
     assert scan_id
 
-    r2 = client.post(f"/api/v1/index/{scan_id}/search", json={"query": "add function"}, headers=auth_header())
+    r2 = client.post(
+        f"/api/v1/index/{scan_id}/search", json={"query": "add function"}, headers=auth_header()
+    )
     assert r2.status_code == 200
     body = r2.json()
     assert "context" in body
@@ -238,6 +328,7 @@ def test_index_search_returns_context(client: TestClient, tmp_path) -> None:  # 
 
 
 # ── MCP tool permissioning ────────────────────────────────────────────────────
+
 
 def test_mcp_write_tools_require_approval_by_default(client: TestClient) -> None:
     r = client.get("/api/v1/mcp/servers/filesystem/tools", headers=auth_header())
@@ -275,6 +366,7 @@ def test_mcp_allowed_tools_subset(client: TestClient) -> None:
 
 
 # ── Test generation ───────────────────────────────────────────────────────────
+
 
 def test_generate_tests_endpoint(client: TestClient) -> None:
     r = client.post(

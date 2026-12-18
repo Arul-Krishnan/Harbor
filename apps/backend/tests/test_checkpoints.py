@@ -16,8 +16,8 @@ from harbor_backend.chat.checkpoints import (
     unified_diff,
 )
 
-
 # ── Diff line counting ────────────────────────────────────────────────────────
+
 
 def test_diff_line_counts_basic() -> None:
     original = "line1\nline2\nline3\n"
@@ -67,6 +67,7 @@ def test_unified_diff_contains_path() -> None:
 
 # ── File operations ───────────────────────────────────────────────────────────
 
+
 def test_restore_file_writes_original(tmp_path: Path) -> None:
     target = tmp_path / "app.py"
     target.write_text("updated content", encoding="utf-8")
@@ -111,6 +112,7 @@ def test_build_file_entry_new_file(tmp_path: Path) -> None:
 
 # ── CheckpointStore state machine ────────────────────────────────────────────
 
+
 class FakeDB:
     """Minimal in-memory DB for testing CheckpointStore."""
 
@@ -150,7 +152,9 @@ def store() -> CheckpointStore:
 
 @pytest.mark.asyncio
 async def test_checkpoint_save_and_load(store: CheckpointStore) -> None:
-    files = [{"path": "a.py", "op": "modified", "original": "old", "updated": "new", "status": "pending"}]
+    files = [
+        {"path": "a.py", "op": "modified", "original": "old", "updated": "new", "status": "pending"}
+    ]
     await store.save("turn1", "/project", files, "2024-01-01T00:00:00Z")
     doc = await store.load("turn1")
     assert doc is not None
@@ -161,7 +165,9 @@ async def test_checkpoint_save_and_load(store: CheckpointStore) -> None:
 
 @pytest.mark.asyncio
 async def test_checkpoint_update_file_status_pending_to_accepted(store: CheckpointStore) -> None:
-    files = [{"path": "a.py", "op": "modified", "original": "old", "updated": "new", "status": "pending"}]
+    files = [
+        {"path": "a.py", "op": "modified", "original": "old", "updated": "new", "status": "pending"}
+    ]
     await store.save("turn2", "/project", files, "2024-01-01T00:00:00Z")
     await store.update_file_status("turn2", "a.py", "accepted", "2024-01-01T00:01:00Z")
     doc = await store.load("turn2")
@@ -171,7 +177,15 @@ async def test_checkpoint_update_file_status_pending_to_accepted(store: Checkpoi
 
 @pytest.mark.asyncio
 async def test_checkpoint_update_file_status_accepted_to_reverted(store: CheckpointStore) -> None:
-    files = [{"path": "b.py", "op": "modified", "original": "old", "updated": "new", "status": "accepted"}]
+    files = [
+        {
+            "path": "b.py",
+            "op": "modified",
+            "original": "old",
+            "updated": "new",
+            "status": "accepted",
+        }
+    ]
     await store.save("turn3", "/project", files, "2024-01-01T00:00:00Z")
     await store.update_file_status("turn3", "b.py", "reverted", "2024-01-01T00:02:00Z")
     doc = await store.load("turn3")
@@ -181,7 +195,15 @@ async def test_checkpoint_update_file_status_accepted_to_reverted(store: Checkpo
 
 @pytest.mark.asyncio
 async def test_checkpoint_update_file_status_reverted_to_accepted(store: CheckpointStore) -> None:
-    files = [{"path": "c.py", "op": "modified", "original": "old", "updated": "new", "status": "reverted"}]
+    files = [
+        {
+            "path": "c.py",
+            "op": "modified",
+            "original": "old",
+            "updated": "new",
+            "status": "reverted",
+        }
+    ]
     await store.save("turn4", "/project", files, "2024-01-01T00:00:00Z")
     await store.update_file_status("turn4", "c.py", "accepted", "2024-01-01T00:03:00Z")
     doc = await store.load("turn4")
@@ -191,7 +213,9 @@ async def test_checkpoint_update_file_status_reverted_to_accepted(store: Checkpo
 
 @pytest.mark.asyncio
 async def test_checkpoint_hunk_status_update(store: CheckpointStore) -> None:
-    files = [{"path": "d.py", "op": "modified", "original": "old", "updated": "new", "status": "pending"}]
+    files = [
+        {"path": "d.py", "op": "modified", "original": "old", "updated": "new", "status": "pending"}
+    ]
     await store.save("turn5", "/project", files, "2024-01-01T00:00:00Z")
     await store.update_hunk_status("turn5", "d.py", 0, "accepted", "2024-01-01T00:04:00Z")
     doc = await store.load("turn5")
@@ -207,8 +231,10 @@ async def test_checkpoint_load_missing_returns_none(store: CheckpointStore) -> N
 
 # ── Full accept/revert/reapply via HTTP routes ────────────────────────────────
 
+
 def test_checkpoint_accept_revert_reapply_via_routes(tmp_path: Path) -> None:
     from fastapi.testclient import TestClient
+
     from harbor_backend.app import create_app
     from harbor_backend.config import Settings
 
@@ -257,6 +283,7 @@ def test_checkpoint_accept_revert_reapply_via_routes(tmp_path: Path) -> None:
 
 def test_checkpoint_per_file_accept_revert(tmp_path: Path) -> None:
     from fastapi.testclient import TestClient
+
     from harbor_backend.app import create_app
     from harbor_backend.config import Settings
 
@@ -287,6 +314,7 @@ def test_checkpoint_per_file_accept_revert(tmp_path: Path) -> None:
 
 def test_checkpoint_not_found_returns_404(tmp_path: Path) -> None:
     from fastapi.testclient import TestClient
+
     from harbor_backend.app import create_app
     from harbor_backend.config import Settings
 

@@ -71,28 +71,49 @@ Reply with ONLY this JSON object (no markdown, no prose):
 
 # Validation: step types and forbidden patterns
 _FORBIDDEN_COMMANDS = (
-    "mkdir", "cd ", "source ", "activate",
-    "uvicorn", "npm run dev", "npm start", "pnpm dev", "flask run",
-    "django runserver", "python -m http.server", "vite", "nodemon",
+    "mkdir",
+    "cd ",
+    "source ",
+    "activate",
+    "uvicorn",
+    "npm run dev",
+    "npm start",
+    "pnpm dev",
+    "flask run",
+    "django runserver",
+    "python -m http.server",
+    "vite",
+    "nodemon",
 )
 
 
 # Valid runnable python -m modules (FIX 4)
-_VALID_PYTHON_M = frozenset({
-    "pip", "pytest", "unittest", "uvicorn", "venv", "ensurepip",
-    "py_compile", "compileall", "http.server", "json.tool",
-})
+_VALID_PYTHON_M = frozenset(
+    {
+        "pip",
+        "pytest",
+        "unittest",
+        "uvicorn",
+        "venv",
+        "ensurepip",
+        "py_compile",
+        "compileall",
+        "http.server",
+        "json.tool",
+    }
+)
 
 
 def _normalize_cwd_path(command: str, cwd: str) -> str:
     """FIX 4: If command references a path that starts with cwd, strip the cwd prefix."""
     import re
+
     if not cwd:
         return command
     cwd_norm = cwd.rstrip("/\\").replace("\\", "/")
     # Match file paths in the command that start with cwd/
-    pattern = re.compile(r'(?<![\w/])' + re.escape(cwd_norm) + r'[/\\]([\w./\\-]+)')
-    return pattern.sub(r'\1', command)
+    pattern = re.compile(r"(?<![\w/])" + re.escape(cwd_norm) + r"[/\\]([\w./\\-]+)")
+    return pattern.sub(r"\1", command)
 
 
 def normalize_step_command(step: dict) -> dict:  # type: ignore[type-arg]
@@ -125,7 +146,8 @@ def validate_plan_steps(steps: list[dict]) -> list[str]:  # type: ignore[type-ar
                     errors.append(f"Step {sid}: forbidden command pattern '{pat}' in '{cmd[:60]}'")
             # FIX 4: validate python -m <module> commands
             import re as _re
-            m = _re.match(r'^(?:python|python3|py)[^\s]*\s+-m\s+(\S+)', cmd)
+
+            m = _re.match(r"^(?:python|python3|py)[^\s]*\s+-m\s+(\S+)", cmd)
             if m:
                 module = m.group(1).split(".")[0]
                 if module not in _VALID_PYTHON_M:
@@ -140,12 +162,25 @@ def is_explicit_prompt(prompt: str) -> bool:
     """FIX 5: Return True if the prompt is explicit enough to skip the Understand LLM call."""
     lower = prompt.lower()
     # Has explicit file paths
-    has_paths = bool(__import__("re").search(r'[\w/\\]+\.[a-z]{2,4}', prompt))
+    has_paths = bool(__import__("re").search(r"[\w/\\]+\.[a-z]{2,4}", prompt))
     # Has numbered steps or bullet list
-    has_steps = bool(__import__("re").search(r'^\s*(?:\d+[.):]|[-*])', prompt, __import__("re").MULTILINE))
+    has_steps = bool(
+        __import__("re").search(r"^\s*(?:\d+[.):]|[-*])", prompt, __import__("re").MULTILINE)
+    )
     # Has explicit action verbs + file mentions
-    action_words = ("create", "add", "implement", "fix", "build", "write", "refactor",
-                    "update", "delete", "remove", "generate")
+    action_words = (
+        "create",
+        "add",
+        "implement",
+        "fix",
+        "build",
+        "write",
+        "refactor",
+        "update",
+        "delete",
+        "remove",
+        "generate",
+    )
     has_action = any(w in lower for w in action_words)
     # Prompt is long and structured (> 100 chars with newlines)
     is_structured = len(prompt) > 100 and "\n" in prompt
@@ -219,7 +254,7 @@ Rules:
 # Per-stage num_predict limits (tokens) for speed
 STAGE_NUM_PREDICT: dict[str, int] = {
     "classify": 64,
-    "understand": 150,   # FIX 5: tighter cap, skip LLM for explicit prompts
+    "understand": 150,  # FIX 5: tighter cap, skip LLM for explicit prompts
     "gather": 200,
     "clarify": 150,
     "plan": 800,
@@ -228,7 +263,7 @@ STAGE_NUM_PREDICT: dict[str, int] = {
     "verify": 300,
     "report": 300,
     "remember": 200,
-    "ask": 600,          # FIX A: ask-mode answer
+    "ask": 600,  # FIX A: ask-mode answer
 }
 
 

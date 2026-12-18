@@ -5,7 +5,9 @@ import { DebugSession, toggleBreakpoint } from "./debug-session";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const sample = path.resolve(here, "../../../../samples/debug-notes");
-const python = path.resolve(here, "../../../backend/.venv/bin/python");
+const python = process.platform === "win32"
+  ? path.resolve(here, "../../../backend/.venv/Scripts/python.exe")
+  : path.resolve(here, "../../../backend/.venv/bin/python");
 
 describe("debug session", () => {
   it("toggles a gutter breakpoint", () => {

@@ -154,6 +154,16 @@ export function McpIcon(props: IconProps) {
   );
 }
 
+export function MemoryIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <ellipse cx="12" cy="8" rx="7" ry="4" />
+      <path d="M5 8v4c0 2.2 3.1 4 7 4s7-1.8 7-4V8" />
+      <path d="M5 12v4c0 2.2 3.1 4 7 4s7-1.8 7-4v-4" />
+    </svg>
+  );
+}
+
 export function HarborMark(props: IconProps) {
   return (
     <svg viewBox="0 0 48 48" fill="none" aria-hidden {...props}>

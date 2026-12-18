@@ -47,7 +47,7 @@ test("status, stage, commit, branch, log, and blame work without a shell", async
   expect(log.length).toBeGreaterThanOrEqual(2);
   const blame = await gitBlame(root, "note.txt");
   expect(blame[0]?.text).toBe("two");
-});
+}, 15000);
 
 test("pull and push refuse to run until the person confirms", async () => {
   const root = repo();

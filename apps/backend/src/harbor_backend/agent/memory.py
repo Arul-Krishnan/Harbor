@@ -26,6 +26,7 @@ class MemoryStore:
 
     async def save(self, root: str, fact: str, timestamp: str) -> None:
         import uuid
+
         doc = json.dumps({"fact": fact, "root": root, "createdAt": timestamp})
         await self._db.execute(
             """

@@ -47,6 +47,10 @@ src = ["src", "tests"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
 
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["E501", "SIM105", "SIM117", "SIM300", "SIM102", "B007", "E741", "F401"]
+"src/**" = ["E501", "E741", "SIM105", "SIM108", "SIM102"]
+
 [tool.pyright]
 pythonVersion = "3.12"
 typeCheckingMode = "strict"

@@ -14,6 +14,27 @@ from typing import Any
 
 _CACHE: dict[str, tuple[float, dict[str, Any]]] = {}  # root → (timestamp, overview)
 _TTL = 60.0  # seconds; refreshed on file-watcher events too
+# mtime snapshot: root → max mtime of tracked files at last build
+_MTIME: dict[str, float] = {}
+
+
+def _max_mtime(root: Path) -> float:
+    """Return the max mtime of non-ignored files (capped at 200 files for speed)."""
+    skip = {".git", "node_modules", "__pycache__", ".venv", "dist", "out", "release"}
+    best = 0.0
+    count = 0
+    for p in root.rglob("*"):
+        if count >= 200:
+            break
+        if any(part in skip for part in p.parts):
+            continue
+        if p.is_file():
+            try:
+                best = max(best, p.stat().st_mtime)
+            except OSError:
+                pass
+            count += 1
+    return best
 
 
 def _detect_framework(root: Path) -> str:
@@ -126,33 +147,40 @@ def build_overview(root: Path) -> dict[str, Any]:
         "scripts": _scripts(root),
         "has_ts": (root / "tsconfig.json").exists(),
         "has_tailwind": (
-            (root / "tailwind.config.js").exists()
-            or (root / "tailwind.config.ts").exists()
+            (root / "tailwind.config.js").exists() or (root / "tailwind.config.ts").exists()
         ),
         "has_css_modules": any(root.rglob("*.module.css")),
         "test_runner": (
-            "vitest" if (root / "vitest.config.ts").exists() or (root / "vitest.config.js").exists()
-            else "jest" if (root / "jest.config.js").exists() or (root / "jest.config.ts").exists()
-            else "pytest" if (root / "pyproject.toml").exists()
+            "vitest"
+            if (root / "vitest.config.ts").exists() or (root / "vitest.config.js").exists()
+            else "jest"
+            if (root / "jest.config.js").exists() or (root / "jest.config.ts").exists()
+            else "pytest"
+            if (root / "pyproject.toml").exists()
             else "unknown"
         ),
     }
 
 
 def get_overview(root: Path) -> dict[str, Any]:
-    """Return cached overview, rebuilding if stale (TTL or missing)."""
+    """Return cached overview, rebuilding if stale (TTL, missing, or files changed)."""
     key = str(root)
     entry = _CACHE.get(key)
     if entry and (time.monotonic() - entry[0]) < _TTL:
-        return entry[1]
+        # Also check mtime — invalidate if files changed
+        current_mtime = _max_mtime(root)
+        if current_mtime <= _MTIME.get(key, 0.0):
+            return entry[1]
     overview = build_overview(root)
     _CACHE[key] = (time.monotonic(), overview)
+    _MTIME[key] = _max_mtime(root)
     return overview
 
 
 def invalidate(root: Path) -> None:
     """Call this from the file watcher to force a rebuild on next access."""
     _CACHE.pop(str(root), None)
+    _MTIME.pop(str(root), None)
 
 
 def overview_as_context(root: Path) -> str:
@@ -170,8 +198,6 @@ def overview_as_context(root: Path) -> str:
     ]
     lines += ["  " + item for item in ov["structure"][:40]]
     if ov["scripts"]:
-        scripts_str = ", ".join(
-            f"{k}={v}" for k, v in list(ov["scripts"].items())[:5]
-        )
+        scripts_str = ", ".join(f"{k}={v}" for k, v in list(ov["scripts"].items())[:5])
         lines.append("Scripts: " + scripts_str)
     return "\n".join(lines)

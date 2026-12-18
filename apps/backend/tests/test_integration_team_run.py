@@ -10,10 +10,6 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
-import sys
-import tempfile
-import time
 from pathlib import Path
 from typing import Any
 
@@ -30,8 +26,10 @@ BACKEND_TOKEN = "integration-test-token"
 
 # ── helpers ───────────────────────────────────────────────────────────────────
 
+
 def _ollama_tags() -> list[str]:
     from harbor_backend.providers.http import request_json
+
     try:
         body = request_json("GET", f"{OLLAMA_URL}/api/tags", timeout=5)
         return [m["name"] for m in (body.get("models") or []) if m.get("name")]
@@ -51,6 +49,7 @@ def _best_coding_tag(tags: list[str]) -> str | None:
 
 # ── test 1: feature workflow creates layout.tsx ───────────────────────────────
 
+
 def test_feature_workflow_creates_layout(tmp_path: Path) -> None:
     """The Feature workflow task creates src/layouts/layout.tsx and updates App.tsx."""
     tags = _ollama_tags()
@@ -66,17 +65,19 @@ def test_feature_workflow_creates_layout(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     (tmp_path / "tsconfig.json").write_text(
-        json.dumps({
-            "compilerOptions": {
-                "target": "ES2020",
-                "module": "ESNext",
-                "moduleResolution": "bundler",
-                "jsx": "react-jsx",
-                "strict": True,
-                "noEmit": True,
-            },
-            "include": ["src"],
-        }),
+        json.dumps(
+            {
+                "compilerOptions": {
+                    "target": "ES2020",
+                    "module": "ESNext",
+                    "moduleResolution": "bundler",
+                    "jsx": "react-jsx",
+                    "strict": True,
+                    "noEmit": True,
+                },
+                "include": ["src"],
+            }
+        ),
         encoding="utf-8",
     )
 
@@ -122,6 +123,7 @@ def test_feature_workflow_creates_layout(tmp_path: Path) -> None:
     ]
 
     from harbor_backend.bots.starters import STARTER_BOTS
+
     bot_system_prompts = {b.id: b.system_prompt for b in STARTER_BOTS}
 
     task = (
@@ -177,8 +179,7 @@ def test_feature_workflow_creates_layout(tmp_path: Path) -> None:
             step_agents = [
                 ev["data"]
                 for ev in events
-                if ev["event"] == "subagent_done"
-                and ev["data"].get("status") == "failed"
+                if ev["event"] == "subagent_done" and ev["data"].get("status") == "failed"
             ]
             # If any subagent failed, the step should not be "done"
             # (this is the core honest-status assertion)
@@ -190,16 +191,26 @@ def test_feature_workflow_creates_layout(tmp_path: Path) -> None:
 
 # ── test 2: uninstalled model blocks preflight ────────────────────────────────
 
+
 def test_uninstalled_model_blocks_preflight() -> None:
     """A bot set to an uninstalled model shows a preflight error and doesn't start."""
-    from harbor_backend.providers.resolver import preflight_check, ModelNotInstalledError
+    from harbor_backend.providers.resolver import preflight_check
 
     tags = _ollama_tags()
     # Use a model name that is definitely not installed
     uninstalled = "llama3:70b-instruct-q4_K_M"
     assert uninstalled not in tags, f"{uninstalled} is actually installed — pick another name"
 
-    steps = [{"botIds": ["coder"], "agentIds": [], "id": "s1", "kind": "sequential", "maxRounds": 1, "description": ""}]
+    steps = [
+        {
+            "botIds": ["coder"],
+            "agentIds": [],
+            "id": "s1",
+            "kind": "sequential",
+            "maxRounds": 1,
+            "description": "",
+        }
+    ]
     bot_roles = {"coder": "senior-developer"}
 
     checks = preflight_check(steps, bot_roles, OLLAMA_URL, uninstalled, "low")
@@ -222,6 +233,7 @@ def test_uninstalled_model_blocks_preflight() -> None:
 
 # ── test 3: resolver always returns an installed tag ─────────────────────────
 
+
 def test_resolver_returns_installed_tag() -> None:
     """resolve_model always returns a tag that is actually installed."""
     from harbor_backend.providers.resolver import resolve_model
@@ -235,9 +247,11 @@ def test_resolver_returns_installed_tag() -> None:
 
 # ── test 4: health endpoint reports Ollama ────────────────────────────────────
 
+
 def test_health_reports_ollama(client: Any) -> None:
     """GET /health includes ollama.reachable=true when Ollama is running."""
     from conftest import auth_header
+
     r = client.get("/api/v1/health", headers=auth_header())
     assert r.status_code == 200
     body = r.json()

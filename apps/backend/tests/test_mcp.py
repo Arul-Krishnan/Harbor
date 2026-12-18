@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
+
 from conftest import auth_header
 
 
@@ -44,7 +45,18 @@ def test_mcp_upsert_and_get_server(client: TestClient, tmp_path) -> None:  # typ
 
 
 def test_mcp_delete_server(client: TestClient) -> None:
-    client.put("/api/v1/mcp/servers/del-mcp", json={"id": "del-mcp", "label": "Del", "description": "", "transport": "stdio", "tools": [], "requiresApproval": []}, headers=auth_header())
+    client.put(
+        "/api/v1/mcp/servers/del-mcp",
+        json={
+            "id": "del-mcp",
+            "label": "Del",
+            "description": "",
+            "transport": "stdio",
+            "tools": [],
+            "requiresApproval": [],
+        },
+        headers=auth_header(),
+    )
     r = client.delete("/api/v1/mcp/servers/del-mcp", headers=auth_header())
     assert r.status_code == 200
     assert r.json()["deleted"] == "del-mcp"
@@ -69,24 +81,28 @@ def test_mcp_set_permissions(client: TestClient) -> None:
 
 
 def test_mcp_registry_read_write(tmp_path) -> None:  # type: ignore[no-untyped-def]
-    from harbor_backend.mcp.registry import read_servers, write_server, delete_server
+    from harbor_backend.mcp.registry import delete_server, read_servers, write_server
 
     # Initially returns curated servers
     servers = read_servers(tmp_path)
     assert any(s["id"] == "filesystem" for s in servers)
 
     # Write a custom server
-    saved = write_server(tmp_path, "my-server", {
-        "id": "my-server",
-        "label": "My Server",
-        "description": "Custom",
-        "transport": "stdio",
-        "command": "node",
-        "args": ["server.js"],
-        "tools": ["do_thing"],
-        "requiresApproval": [],
-        "enabled": True,
-    })
+    saved = write_server(
+        tmp_path,
+        "my-server",
+        {
+            "id": "my-server",
+            "label": "My Server",
+            "description": "Custom",
+            "transport": "stdio",
+            "command": "node",
+            "args": ["server.js"],
+            "tools": ["do_thing"],
+            "requiresApproval": [],
+            "enabled": True,
+        },
+    )
     assert saved["id"] == "my-server"
 
     # Read back includes custom server

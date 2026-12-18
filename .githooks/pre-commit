@@ -1,0 +1,86 @@
+#!/bin/sh
+# Harbor pre-commit hook
+# Runs fast secret scan and lint/typecheck on staged files.
+# Blocks commit on failure.
+#
+# Installed by: scripts\setup-hooks.cmd (sets core.hooksPath = .githooks)
+
+ROOT="$(git rev-parse --show-toplevel)"
+PYTHON="$ROOT/apps/backend/.venv/Scripts/python.exe"
+
+# On non-Windows (CI), fall back to venv/bin/python
+if [ ! -f "$PYTHON" ]; then
+  PYTHON="$ROOT/apps/backend/.venv/bin/python"
+fi
+
+echo ""
+echo "── pre-commit: Harbor fast checks ──────────────────────────"
+
+# ── 1. Secret scan on staged files ───────────────────────────
+STAGED=$(git diff --cached --name-only --diff-filter=ACM)
+FAIL=0
+
+for f in $STAGED; do
+  case "$f" in
+    apps/backend/src/*|apps/desktop/src/*)
+      # 0.0.0.0 bind
+      if git show ":$f" 2>/dev/null | grep -q "0\.0\.0\.0"; then
+        echo "FAIL: 0.0.0.0 bind found in staged file: $f"
+        FAIL=1
+      fi
+      # Bare API key patterns
+      if git show ":$f" 2>/dev/null | grep -qE "sk-[A-Za-z0-9]{20,}"; then
+        echo "FAIL: Possible API key in staged file: $f"
+        FAIL=1
+      fi
+      if git show ":$f" 2>/dev/null | grep -qE "api_key\s*=\s*['\"][^'\"]{8,}['\"]"; then
+        echo "FAIL: Hardcoded api_key in staged file: $f"
+        FAIL=1
+      fi
+      ;;
+  esac
+done
+
+if [ "$FAIL" = "1" ]; then
+  echo ""
+  echo "FAIL: Secret scan found violations. Commit blocked."
+  exit 1
+fi
+echo "  OK: Secret scan passed."
+
+# ── 2. Python lint on staged .py files ───────────────────────
+PY_FILES=""
+for f in $STAGED; do
+  case "$f" in apps/backend/src/*.py|apps/backend/tests/*.py) PY_FILES="$PY_FILES $ROOT/$f" ;; esac
+done
+
+if [ -n "$PY_FILES" ] && [ -f "$PYTHON" ]; then
+  echo "  Running ruff on staged Python files..."
+  # shellcheck disable=SC2086
+  "$PYTHON" -m ruff check $PY_FILES
+  if [ $? -ne 0 ]; then
+    echo "FAIL: ruff check failed. Commit blocked."
+    exit 1
+  fi
+  echo "  OK: ruff passed."
+fi
+
+# ── 3. TypeScript typecheck if any .ts/.tsx staged ───────────
+TS_FILES=""
+for f in $STAGED; do
+  case "$f" in apps/desktop/src/*.ts|apps/desktop/src/*.tsx) TS_FILES="$TS_FILES $f" ;; esac
+done
+
+if [ -n "$TS_FILES" ]; then
+  echo "  Running TypeScript typecheck..."
+  (cd "$ROOT" && pnpm --filter @harbor/desktop typecheck 2>&1)
+  if [ $? -ne 0 ]; then
+    echo "FAIL: TypeScript typecheck failed. Commit blocked."
+    exit 1
+  fi
+  echo "  OK: TypeScript typecheck passed."
+fi
+
+echo "── pre-commit: all checks passed ✓ ─────────────────────────"
+echo ""
+exit 0

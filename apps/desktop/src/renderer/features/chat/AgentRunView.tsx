@@ -17,12 +17,15 @@ const STAGE_LABELS: Record<string, string> = {
 
 const STAGE_ORDER = ["classify", "understand", "gather", "clarify", "plan", "act", "verify", "report", "done"];
 
-function StageIndicator({ stage, activeStepText, stageOutputs, stageDurationsMs, stageErrors }: {
+function StageIndicator({ stage, activeStepText, stageOutputs, stageDurationsMs, stageErrors, runFailed, runPartial, hasPendingSteps }: {
   stage: string;
   activeStepText: string | null;
   stageOutputs: Record<string, string>;
   stageDurationsMs: Record<string, number>;
   stageErrors: Record<string, { errorType: string; message: string; fix: string }>;
+  runFailed?: boolean;
+  runPartial?: boolean;
+  hasPendingSteps?: boolean;
 }) {
   const idx = STAGE_ORDER.indexOf(stage);
   const visible = STAGE_ORDER.slice(0, idx + 1);
@@ -31,37 +34,53 @@ function StageIndicator({ stage, activeStepText, stageOutputs, stageDurationsMs,
       {visible.map((s, i) => {
         const isDone    = i < idx;
         const isActive  = i === idx && stage !== "done";
+        // "done" stage: show failed/partial instead of ✓ when steps failed
         const isFinal   = stage === "done" && s === "done";
+        const isFinalFailed = isFinal && runFailed;
+        const isFinalPartial = isFinal && runPartial;
         const output    = stageOutputs[s];
         const ms        = stageDurationsMs[s];
         const err       = stageErrors[s];
         const hasFailed = Boolean(err);
+        // Working/Verifying/Reporting/Done must not show ✓ if steps are still pending
+        const blockedByPending = hasPendingSteps && (s === "act" || s === "verify" || s === "report" || s === "done");
         return (
           <div key={s} className="flex flex-col gap-0">
             <div className="flex items-center gap-1.5">
               <span className={cn(
                 "flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px] font-bold",
                 hasFailed ? "bg-red-500/20 text-red-600" :
+                isFinalFailed ? "bg-red-500/20 text-red-600" :
+                isFinalPartial ? "bg-yellow-500/20 text-yellow-700" :
+                blockedByPending ? "bg-accent/20 text-accent" :
                 isDone   ? "bg-green-600/20 text-green-700" :
                 isFinal  ? "bg-green-600/20 text-green-700" :
                 isActive ? "bg-accent/20 text-accent" :
                 "bg-line text-faint",
               )}>
-                {hasFailed ? "✗" : isDone || isFinal ? "✓" : isActive ? (
-                  <span className="inline-block animate-spin">◌</span>
-                ) : "○"}
+                {hasFailed ? "✗" :
+                 isFinalFailed ? "✗" :
+                 isFinalPartial ? "~" :
+                 blockedByPending ? <span className="inline-block animate-spin">◌</span> :
+                 isDone || isFinal ? "✓" :
+                 isActive ? <span className="inline-block animate-spin">◌</span> :
+                 "○"}
               </span>
               <span className={cn(
                 hasFailed         ? "text-danger" :
+                isFinalFailed     ? "text-danger" :
+                isFinalPartial    ? "text-warning" :
                 isDone || isFinal ? "text-faint" :
                 isActive          ? "font-semibold text-ink" :
                 "text-faint",
               )}>
                 {STAGE_LABELS[s] ?? s}
+                {isFinalFailed && <span className="ml-1 text-[9px] text-danger">(failed)</span>}
+                {isFinalPartial && <span className="ml-1 text-[9px] text-warning">(partial)</span>}
                 {isActive && s === "act" && activeStepText && (
                   <span className="ml-1.5 font-normal text-muted">— {activeStepText}</span>
                 )}
-                {ms !== undefined && (isDone || isFinal) && (
+                {ms !== undefined && (isDone || isFinal) && !isFinalFailed && (
                   <span className="ml-1.5 text-[9px] text-faint">{ms < 1000 ? `${ms}ms` : `${(ms/1000).toFixed(1)}s`}</span>
                 )}
               </span>
@@ -241,7 +260,6 @@ function ApprovalCard({
   tool,
   args,
   step,
-  runId,
   onAllow,
   onAllowAlways,
   onDeny,
@@ -249,7 +267,6 @@ function ApprovalCard({
   tool: string;
   args: Record<string, unknown>;
   step: string;
-  runId: string;
   onAllow: () => void;
   onAllowAlways: () => void;
   onDeny: () => void;
@@ -431,10 +448,9 @@ function SummaryCard({
   );
 }
 
-// FIX 3: AgentRunView no longer renders its own Stop button.
-// The single Stop button lives in the Composer (ChatPanel.tsx).
 export function AgentRunView({
   run,
+  onStop,
   onClarifyAnswer,
   onApprove,
   onApproveAlways = () => undefined,
@@ -443,6 +459,7 @@ export function AgentRunView({
   onRetry,
 }: {
   run: AgentRun;
+  onStop?: () => void;
   onClarifyAnswer: (answer: string) => void;
   onApprove: () => void;
   onApproveAlways?: () => void;
@@ -454,6 +471,11 @@ export function AgentRunView({
     ? run.plan.find((s) => s.status === "running")
     : null;
   const hasStageErrors = Object.keys(run.stageErrors).length > 0;
+  // Honest run status: failed if any step failed and run is done
+  const hasFailedSteps = run.plan.some((s) => s.status === "failed");
+  const hasPendingSteps = run.plan.some((s) => s.status === "pending" || s.status === "running");
+  const runFailed = run.stage === "done" && hasFailedSteps;
+  const runPartial = run.stage === "done" && hasFailedSteps && run.plan.some((s) => s.status === "done");
 
   return (
     <div data-testid="agent-run-view" className="flex flex-col gap-2">
@@ -463,7 +485,22 @@ export function AgentRunView({
         stageOutputs={run.stageOutputs}
         stageDurationsMs={run.stageDurationsMs}
         stageErrors={run.stageErrors}
+        runFailed={runFailed}
+        runPartial={runPartial}
+        hasPendingSteps={hasPendingSteps}
       />
+
+      {/* Stop button — visible while running, hidden when done or stopped */}
+      {onStop && run.stage !== "done" && !run.stopped && (
+        <button
+          type="button"
+          data-testid="agent-stop"
+          className="w-fit rounded bg-danger px-2 py-0.5 text-[10px] font-medium text-white"
+          onClick={onStop}
+        >
+          Stop
+        </button>
+      )}
 
       {run.stopped && run.stage !== "done" && (
         <div className="text-[10px] italic text-warning">Stopped by user</div>
@@ -488,7 +525,6 @@ export function AgentRunView({
           tool={run.approvalRequest.tool}
           args={run.approvalRequest.args}
           step={run.approvalRequest.step}
-          runId={run.runId}
           onAllow={onApprove}
           onAllowAlways={onApproveAlways}
           onDeny={onDeny}

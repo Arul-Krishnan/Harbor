@@ -12,6 +12,7 @@ import { SettingsView } from "../settings/SettingsView";
 import { ModelsView } from "../models/ModelsView";
 import { NotepadsView } from "../notepads/NotepadsView";
 import { McpView } from "../mcp/McpView";
+import { ProjectMemoryView } from "../agents/ProjectMemoryView";
 import { ChatPanel } from "../chat/ChatPanel";
 import { useConnectionStore } from "../../store/connection-store";
 import { useUiStore } from "../../store/ui-store";
@@ -80,6 +81,8 @@ export function Workbench() {
                 <NotepadsView />
               ) : activity === "mcp" ? (
                 <McpView />
+              ) : activity === "memory" ? (
+                <ProjectMemoryView />
               ) : activity === "settings" ? (
                 <SettingsOutline />
               ) : (

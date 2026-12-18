@@ -1,5 +1,6 @@
 import { app, BrowserWindow, Menu, ipcMain, safeStorage, session, shell } from "electron";
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { BackendRequest, UiPreference } from "@harbor/contracts";
@@ -257,7 +258,6 @@ function boot(): void {
     ipcMain.handle("runtime:get", () => {
       let token: string | null = null;
       try {
-        const { readFileSync } = require("node:fs") as typeof import("node:fs");
         token = readFileSync(path.join(dataDir, "auth.token"), "utf8").trim() || null;
       } catch { /* not ready yet */ }
       return ({

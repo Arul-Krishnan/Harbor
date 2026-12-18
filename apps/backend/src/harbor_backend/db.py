@@ -355,6 +355,21 @@ class Database:
                 "INSERT INTO schema_migrations (version, applied_at) VALUES (13, ?)",
                 (to_iso(datetime.now(UTC)),),
             )
+        if current < 14:
+            # Add root_path to chat_sessions for project-scoped history
+            try:
+                await connection.execute(
+                    "ALTER TABLE chat_sessions ADD COLUMN root_path TEXT NOT NULL DEFAULT ''"
+                )
+            except Exception:
+                pass  # column already exists
+            await connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_chat_sessions_root ON chat_sessions (root_path)"
+            )
+            await connection.execute(
+                "INSERT INTO schema_migrations (version, applied_at) VALUES (14, ?)",
+                (to_iso(datetime.now(UTC)),),
+            )
         await connection.commit()
 
 

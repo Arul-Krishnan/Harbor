@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { desktopAvailable, getDesktop } from "../desktop/bridge";
 
-export type Activity = "explorer" | "search" | "source" | "agents" | "models" | "index" | "debug" | "settings" | "notepads" | "ai-providers" | "bots" | "mcp";
+export type Activity = "explorer" | "search" | "source" | "agents" | "models" | "index" | "debug" | "settings" | "notepads" | "ai-providers" | "bots" | "mcp" | "memory";
 export type PanelTab = "output" | "problems" | "terminal" | "chat";
 export type ThemeName = "dark" | "light" | "hc-dark" | "hc-light";
 
@@ -84,7 +84,8 @@ function loadPersisted(): PersistedUi {
         parsed.activeActivity === "debug" ||
         parsed.activeActivity === "bots" ||
         parsed.activeActivity === "ai-providers" ||
-        parsed.activeActivity === "mcp"
+        parsed.activeActivity === "mcp" ||
+        parsed.activeActivity === "memory"
           ? parsed.activeActivity
           : "explorer",
       activePanel:

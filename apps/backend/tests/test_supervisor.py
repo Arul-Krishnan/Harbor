@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import json
-
 from fastapi.testclient import TestClient
+
 from conftest import auth_header
 
 
@@ -20,7 +19,14 @@ def test_save_and_list_workflow(client: TestClient) -> None:
         "name": "Test Workflow",
         "description": "A test",
         "steps": [
-            {"id": "step1", "kind": "sequential", "agentIds": [], "botIds": ["coder"], "maxRounds": 1, "description": "Code it"}
+            {
+                "id": "step1",
+                "kind": "sequential",
+                "agentIds": [],
+                "botIds": ["coder"],
+                "maxRounds": 1,
+                "description": "Code it",
+            }
         ],
     }
     r = client.put("/api/v1/supervisor/workflows/test-wf", json=wf, headers=auth_header())
@@ -56,7 +62,7 @@ def test_team_run_missing_provider(client: TestClient) -> None:
 
 
 def test_supervisor_schema_validation() -> None:
-    from harbor_backend.supervisor.schema import TeamRunStep, TeamRunRequest
+    from harbor_backend.supervisor.schema import TeamRunRequest, TeamRunStep
 
     step = TeamRunStep(
         id="s1",
@@ -106,7 +112,14 @@ def test_runner_sequential_fake(tmp_path) -> None:  # type: ignore[no-untyped-de
     from harbor_backend.supervisor.schema import TeamRunStep
 
     steps = [
-        TeamRunStep(id="s1", kind="sequential", agentIds=[], botIds=["coder"], maxRounds=1, description="code"),
+        TeamRunStep(
+            id="s1",
+            kind="sequential",
+            agentIds=[],
+            botIds=["coder"],
+            maxRounds=1,
+            description="code",
+        ),
     ]
     model = FakeModel()
     result = run_team(
@@ -128,7 +141,14 @@ def test_runner_reviewer_loop_fake(tmp_path) -> None:  # type: ignore[no-untyped
     from harbor_backend.supervisor.schema import TeamRunStep
 
     steps = [
-        TeamRunStep(id="loop", kind="reviewer-loop", agentIds=[], botIds=["coder", "reviewer"], maxRounds=2, description="review loop"),
+        TeamRunStep(
+            id="loop",
+            kind="reviewer-loop",
+            agentIds=[],
+            botIds=["coder", "reviewer"],
+            maxRounds=2,
+            description="review loop",
+        ),
     ]
     model = FakeModel()
     result = run_team(
@@ -150,7 +170,14 @@ def test_runner_parallel_fake(tmp_path) -> None:  # type: ignore[no-untyped-def]
     from harbor_backend.supervisor.schema import TeamRunStep
 
     steps = [
-        TeamRunStep(id="par", kind="parallel", agentIds=[], botIds=["coder", "reviewer"], maxRounds=1, description="parallel"),
+        TeamRunStep(
+            id="par",
+            kind="parallel",
+            agentIds=[],
+            botIds=["coder", "reviewer"],
+            maxRounds=1,
+            description="parallel",
+        ),
     ]
     model = FakeModel()
     result = run_team(
@@ -171,7 +198,14 @@ def test_runner_debate_fake(tmp_path) -> None:  # type: ignore[no-untyped-def]
     from harbor_backend.supervisor.schema import TeamRunStep
 
     steps = [
-        TeamRunStep(id="deb", kind="debate", agentIds=[], botIds=["architect", "architect"], maxRounds=1, description="debate"),
+        TeamRunStep(
+            id="deb",
+            kind="debate",
+            agentIds=[],
+            botIds=["architect", "architect"],
+            maxRounds=1,
+            description="debate",
+        ),
     ]
     model = FakeModel()
     result = run_team(

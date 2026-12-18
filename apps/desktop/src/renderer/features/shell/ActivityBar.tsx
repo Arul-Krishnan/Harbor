@@ -1,6 +1,6 @@
 import { useUiStore, type Activity } from "../../store/ui-store";
 import { useChatStore } from "../../store/chat-store";
-import { AgentsIcon, AIProvidersIcon, BotsIcon, DebugIcon, ExplorerIcon, IndexIcon, McpIcon, ModelsIcon, NotepadsIcon, SearchIcon, SettingsIcon, SourceIcon } from "../../components/icons";
+import { AgentsIcon, AIProvidersIcon, BotsIcon, DebugIcon, ExplorerIcon, IndexIcon, McpIcon, MemoryIcon, ModelsIcon, NotepadsIcon, SearchIcon, SettingsIcon, SourceIcon } from "../../components/icons";
 import { cn, shortcutLabel } from "../../lib/format";
 
 const items: Array<{ id: Activity; label: string; chord: string; icon: typeof ExplorerIcon }> = [
@@ -9,6 +9,7 @@ const items: Array<{ id: Activity; label: string; chord: string; icon: typeof Ex
   { id: "source", label: "Source Control", chord: "mod+shift+g", icon: SourceIcon },
   { id: "bots", label: "Bots", chord: "mod+shift+b", icon: BotsIcon },
   { id: "agents", label: "Agents", chord: "mod+shift+a", icon: AgentsIcon },
+  { id: "memory", label: "Project Memory", chord: "mod+shift+y", icon: MemoryIcon },
   { id: "models", label: "Models", chord: "mod+shift+m", icon: ModelsIcon },
   { id: "ai-providers", label: "AI Providers", chord: "mod+shift+k", icon: AIProvidersIcon },
   { id: "mcp", label: "MCP Servers", chord: "mod+shift+u", icon: McpIcon },

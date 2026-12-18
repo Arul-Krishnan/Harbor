@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
-
-import pytest
 
 from harbor_backend.agent.graph import (
     _direct_impl_step,
@@ -23,11 +20,11 @@ from harbor_backend.agent.project_overview import (
 )
 from harbor_backend.providers.engines import GenerateResult
 
-
 # ── _strip_think ──────────────────────────────────────────────────────────────
 
+
 def test_strip_think_removes_closed_block() -> None:
-    text = "<think>some reasoning</think>{\"steps\": []}"
+    text = '<think>some reasoning</think>{"steps": []}'
     assert _strip_think(text) == '{"steps": []}'
 
 
@@ -47,6 +44,7 @@ def test_strip_think_case_insensitive() -> None:
 
 
 # ── _parse_steps ──────────────────────────────────────────────────────────────
+
 
 def test_parse_steps_dict_with_text() -> None:
     raw = [{"id": "1", "text": "Create src/layout.tsx"}]
@@ -95,6 +93,7 @@ def test_parse_steps_skips_empty_strings() -> None:
 
 # ── _requires_file_change ─────────────────────────────────────────────────────
 
+
 def test_requires_file_change_create() -> None:
     assert _requires_file_change("create layout.tsx file and design patterns") is True
 
@@ -117,6 +116,7 @@ def test_requires_file_change_explain() -> None:
 
 # ── _is_ambiguous ─────────────────────────────────────────────────────────────
 
+
 def test_is_ambiguous_clear_action() -> None:
     assert _is_ambiguous("create layout.tsx file") is False
 
@@ -131,6 +131,7 @@ def test_is_ambiguous_no_action_verb() -> None:
 
 # ── _direct_impl_step ─────────────────────────────────────────────────────────
 
+
 def test_direct_impl_step_returns_one_step() -> None:
     steps = _direct_impl_step("create layout.tsx")
     assert len(steps) == 1
@@ -141,6 +142,7 @@ def test_direct_impl_step_returns_one_step() -> None:
 
 # ── Plan node retry + fallback (unit) ─────────────────────────────────────────
 
+
 def test_plan_node_retries_on_empty_steps(tmp_path: Path) -> None:
     from harbor_backend.agent.graph import _plan_node
     from harbor_backend.agent.state import AgentState
@@ -149,29 +151,47 @@ def test_plan_node_retries_on_empty_steps(tmp_path: Path) -> None:
 
     class RetryModel:
         engine = "fake"
-        def generate(self, *, system: str, prompt: str, model_id: str,
-                     num_predict: int | None = None) -> GenerateResult:
+
+        def generate(
+            self, *, system: str, prompt: str, model_id: str, num_predict: int | None = None
+        ) -> GenerateResult:
             nonlocal call_count
             call_count += 1
             if call_count <= 2:  # first call + retry both return empty
                 return GenerateResult(text='{"steps": []}', prompt_tokens=1, completion_tokens=1)
             return GenerateResult(
                 text='{"steps": [{"id": "1", "text": "Create src/layout.tsx"}]}',
-                prompt_tokens=1, completion_tokens=1,
+                prompt_tokens=1,
+                completion_tokens=1,
             )
 
     events: list[tuple[str, dict[str, Any]]] = []
+
     def emit(event: str, data: dict[str, Any]) -> None:
         events.append((event, data))
 
     state: AgentState = {
-        "run_id": "t", "root": str(tmp_path), "prompt": "create layout.tsx",
-        "mode": "agent", "model_id": "", "goal": "create layout.tsx file",
-        "criteria": [], "context_chunks": [], "rules": "", "stopped": False,
-        "paused": False, "stage": "plan", "error": None,
-        "prompt_tokens": 0, "completion_tokens": 0,
-        "tool_calls": [], "changed_files": [], "loop_counts": {}, "verify_retries": 0,
-        "plan": [], "step_index": 0,
+        "run_id": "t",
+        "root": str(tmp_path),
+        "prompt": "create layout.tsx",
+        "mode": "agent",
+        "model_id": "",
+        "goal": "create layout.tsx file",
+        "criteria": [],
+        "context_chunks": [],
+        "rules": "",
+        "stopped": False,
+        "paused": False,
+        "stage": "plan",
+        "error": None,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "tool_calls": [],
+        "changed_files": [],
+        "loop_counts": {},
+        "verify_retries": 0,
+        "plan": [],
+        "step_index": 0,
     }
     node = _plan_node(RetryModel(), emit)  # type: ignore[arg-type]
     result = node(state)
@@ -187,22 +207,39 @@ def test_plan_node_fallback_on_persistent_empty(tmp_path: Path) -> None:
 
     class AlwaysEmptyModel:
         engine = "fake"
-        def generate(self, *, system: str, prompt: str, model_id: str,
-                     num_predict: int | None = None) -> GenerateResult:
+
+        def generate(
+            self, *, system: str, prompt: str, model_id: str, num_predict: int | None = None
+        ) -> GenerateResult:
             return GenerateResult(text='{"steps": []}', prompt_tokens=1, completion_tokens=1)
 
     events: list[tuple[str, dict[str, Any]]] = []
+
     def emit(event: str, data: dict[str, Any]) -> None:
         events.append((event, data))
 
     state: AgentState = {
-        "run_id": "t", "root": str(tmp_path), "prompt": "create layout.tsx",
-        "mode": "agent", "model_id": "", "goal": "create layout.tsx file",
-        "criteria": [], "context_chunks": [], "rules": "", "stopped": False,
-        "paused": False, "stage": "plan", "error": None,
-        "prompt_tokens": 0, "completion_tokens": 0,
-        "tool_calls": [], "changed_files": [], "loop_counts": {}, "verify_retries": 0,
-        "plan": [], "step_index": 0,
+        "run_id": "t",
+        "root": str(tmp_path),
+        "prompt": "create layout.tsx",
+        "mode": "agent",
+        "model_id": "",
+        "goal": "create layout.tsx file",
+        "criteria": [],
+        "context_chunks": [],
+        "rules": "",
+        "stopped": False,
+        "paused": False,
+        "stage": "plan",
+        "error": None,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "tool_calls": [],
+        "changed_files": [],
+        "loop_counts": {},
+        "verify_retries": 0,
+        "plan": [],
+        "step_index": 0,
     }
     node = _plan_node(AlwaysEmptyModel(), emit)  # type: ignore[arg-type]
     result = node(state)
@@ -217,21 +254,37 @@ def test_plan_node_no_fallback_for_question(tmp_path: Path) -> None:
 
     class AlwaysEmptyModel:
         engine = "fake"
+
         def generate(self, *, system: str, prompt: str, model_id: str) -> GenerateResult:
             return GenerateResult(text='{"steps": []}', prompt_tokens=1, completion_tokens=1)
 
     events: list[tuple[str, dict[str, Any]]] = []
+
     def emit(event: str, data: dict[str, Any]) -> None:
         events.append((event, data))
 
     state: AgentState = {
-        "run_id": "t", "root": str(tmp_path), "prompt": "what is this?",
-        "mode": "agent", "model_id": "", "goal": "explain the architecture",
-        "criteria": [], "context_chunks": [], "rules": "", "stopped": False,
-        "paused": False, "stage": "plan", "error": None,
-        "prompt_tokens": 0, "completion_tokens": 0,
-        "tool_calls": [], "changed_files": [], "loop_counts": {}, "verify_retries": 0,
-        "plan": [], "step_index": 0,
+        "run_id": "t",
+        "root": str(tmp_path),
+        "prompt": "what is this?",
+        "mode": "agent",
+        "model_id": "",
+        "goal": "explain the architecture",
+        "criteria": [],
+        "context_chunks": [],
+        "rules": "",
+        "stopped": False,
+        "paused": False,
+        "stage": "plan",
+        "error": None,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "tool_calls": [],
+        "changed_files": [],
+        "loop_counts": {},
+        "verify_retries": 0,
+        "plan": [],
+        "step_index": 0,
     }
     node = _plan_node(AlwaysEmptyModel(), emit)  # type: ignore[arg-type]
     result = node(state)
@@ -245,23 +298,40 @@ def test_plan_node_think_block_stripped(tmp_path: Path) -> None:
 
     class ThinkModel:
         engine = "fake"
-        def generate(self, *, system: str, prompt: str, model_id: str,
-                     num_predict: int | None = None) -> GenerateResult:
+
+        def generate(
+            self, *, system: str, prompt: str, model_id: str, num_predict: int | None = None
+        ) -> GenerateResult:
             text = '<think>Let me think...</think>{"steps": [{"id": "1", "text": "Create layout.tsx"}]}'
             return GenerateResult(text=text, prompt_tokens=1, completion_tokens=1)
 
     events: list[tuple[str, dict[str, Any]]] = []
+
     def emit(event: str, data: dict[str, Any]) -> None:
         events.append((event, data))
 
     state: AgentState = {
-        "run_id": "t", "root": str(tmp_path), "prompt": "create layout.tsx",
-        "mode": "agent", "model_id": "", "goal": "create layout.tsx file",
-        "criteria": [], "context_chunks": [], "rules": "", "stopped": False,
-        "paused": False, "stage": "plan", "error": None,
-        "prompt_tokens": 0, "completion_tokens": 0,
-        "tool_calls": [], "changed_files": [], "loop_counts": {}, "verify_retries": 0,
-        "plan": [], "step_index": 0,
+        "run_id": "t",
+        "root": str(tmp_path),
+        "prompt": "create layout.tsx",
+        "mode": "agent",
+        "model_id": "",
+        "goal": "create layout.tsx file",
+        "criteria": [],
+        "context_chunks": [],
+        "rules": "",
+        "stopped": False,
+        "paused": False,
+        "stage": "plan",
+        "error": None,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "tool_calls": [],
+        "changed_files": [],
+        "loop_counts": {},
+        "verify_retries": 0,
+        "plan": [],
+        "step_index": 0,
     }
     node = _plan_node(ThinkModel(), emit)  # type: ignore[arg-type]
     result = node(state)
@@ -276,25 +346,42 @@ def test_plan_node_truncated_json_fallback(tmp_path: Path) -> None:
 
     class TruncatedModel:
         engine = "fake"
+
         def generate(self, *, system: str, prompt: str, model_id: str) -> GenerateResult:
             # Simulates output cut off mid-JSON
             return GenerateResult(
                 text='{"steps": [{"id": "1", "text": "Create src/layout.tsx"',
-                prompt_tokens=1, completion_tokens=1,
+                prompt_tokens=1,
+                completion_tokens=1,
             )
 
     events: list[tuple[str, dict[str, Any]]] = []
+
     def emit(event: str, data: dict[str, Any]) -> None:
         events.append((event, data))
 
     state: AgentState = {
-        "run_id": "t", "root": str(tmp_path), "prompt": "create layout.tsx",
-        "mode": "agent", "model_id": "", "goal": "create layout.tsx file",
-        "criteria": [], "context_chunks": [], "rules": "", "stopped": False,
-        "paused": False, "stage": "plan", "error": None,
-        "prompt_tokens": 0, "completion_tokens": 0,
-        "tool_calls": [], "changed_files": [], "loop_counts": {}, "verify_retries": 0,
-        "plan": [], "step_index": 0,
+        "run_id": "t",
+        "root": str(tmp_path),
+        "prompt": "create layout.tsx",
+        "mode": "agent",
+        "model_id": "",
+        "goal": "create layout.tsx file",
+        "criteria": [],
+        "context_chunks": [],
+        "rules": "",
+        "stopped": False,
+        "paused": False,
+        "stage": "plan",
+        "error": None,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "tool_calls": [],
+        "changed_files": [],
+        "loop_counts": {},
+        "verify_retries": 0,
+        "plan": [],
+        "step_index": 0,
     }
     node = _plan_node(TruncatedModel(), emit)  # type: ignore[arg-type]
     result = node(state)
@@ -303,6 +390,7 @@ def test_plan_node_truncated_json_fallback(tmp_path: Path) -> None:
 
 
 # ── Project overview cache ────────────────────────────────────────────────────
+
 
 def test_build_overview_vite_project(tmp_path: Path) -> None:
     (tmp_path / "vite.config.ts").write_text("export default {}", encoding="utf-8")
@@ -368,6 +456,7 @@ def test_overview_as_context_structure_depth(tmp_path: Path) -> None:
 
 # ── Clarify node skips model call for clear actions ───────────────────────────
 
+
 def test_clarify_node_skips_model_for_clear_action(tmp_path: Path) -> None:
     from harbor_backend.agent.graph import _clarify_node
     from harbor_backend.agent.state import AgentState
@@ -376,23 +465,39 @@ def test_clarify_node_skips_model_for_clear_action(tmp_path: Path) -> None:
 
     class CountingModel:
         engine = "fake"
+
         def generate(self, *, system: str, prompt: str, model_id: str) -> GenerateResult:
             nonlocal call_count
             call_count += 1
             return GenerateResult(text='{"needed": false}', prompt_tokens=1, completion_tokens=1)
 
     events: list[tuple[str, dict[str, Any]]] = []
+
     def emit(event: str, data: dict[str, Any]) -> None:
         events.append((event, data))
 
     state: AgentState = {
-        "run_id": "t", "root": str(tmp_path), "prompt": "create layout.tsx",
-        "mode": "agent", "model_id": "", "goal": "create layout.tsx file and design patterns",
-        "criteria": [], "context_chunks": [], "rules": "", "stopped": False,
-        "paused": False, "stage": "clarify", "error": None,
-        "prompt_tokens": 0, "completion_tokens": 0,
-        "tool_calls": [], "changed_files": [], "loop_counts": {}, "verify_retries": 0,
-        "plan": [], "step_index": 0,
+        "run_id": "t",
+        "root": str(tmp_path),
+        "prompt": "create layout.tsx",
+        "mode": "agent",
+        "model_id": "",
+        "goal": "create layout.tsx file and design patterns",
+        "criteria": [],
+        "context_chunks": [],
+        "rules": "",
+        "stopped": False,
+        "paused": False,
+        "stage": "clarify",
+        "error": None,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "tool_calls": [],
+        "changed_files": [],
+        "loop_counts": {},
+        "verify_retries": 0,
+        "plan": [],
+        "step_index": 0,
     }
     node = _clarify_node(CountingModel(), emit)  # type: ignore[arg-type]
     result = node(state)
@@ -408,51 +513,86 @@ def test_clarify_node_calls_model_for_ambiguous(tmp_path: Path) -> None:
 
     class CountingModel:
         engine = "fake"
-        def generate(self, *, system: str, prompt: str, model_id: str,
-                     num_predict: int | None = None) -> GenerateResult:
+
+        def generate(
+            self, *, system: str, prompt: str, model_id: str, num_predict: int | None = None
+        ) -> GenerateResult:
             nonlocal call_count
             call_count += 1
-            return GenerateResult(text='{"needed": false, "question": ""}', prompt_tokens=1, completion_tokens=1)
+            return GenerateResult(
+                text='{"needed": false, "question": ""}', prompt_tokens=1, completion_tokens=1
+            )
 
     events: list[tuple[str, dict[str, Any]]] = []
+
     def emit(event: str, data: dict[str, Any]) -> None:
         events.append((event, data))
 
     state: AgentState = {
-        "run_id": "t", "root": str(tmp_path), "prompt": "which file should I edit?",
-        "mode": "agent", "model_id": "", "goal": "which file should I edit?",
-        "criteria": [], "context_chunks": [], "rules": "", "stopped": False,
-        "paused": False, "stage": "clarify", "error": None,
-        "prompt_tokens": 0, "completion_tokens": 0,
-        "tool_calls": [], "changed_files": [], "loop_counts": {}, "verify_retries": 0,
-        "plan": [], "step_index": 0,
+        "run_id": "t",
+        "root": str(tmp_path),
+        "prompt": "which file should I edit?",
+        "mode": "agent",
+        "model_id": "",
+        "goal": "which file should I edit?",
+        "criteria": [],
+        "context_chunks": [],
+        "rules": "",
+        "stopped": False,
+        "paused": False,
+        "stage": "clarify",
+        "error": None,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "tool_calls": [],
+        "changed_files": [],
+        "loop_counts": {},
+        "verify_retries": 0,
+        "plan": [],
+        "step_index": 0,
     }
     node = _clarify_node(CountingModel(), emit)  # type: ignore[arg-type]
-    result = node(state)
+    node(state)
     assert call_count == 1  # model called for ambiguous request
 
 
 # ── FakeModel agent graph integration (regression for "0 steps planned") ──────
 
+
 def test_fake_model_returns_plan_for_action_prompt(tmp_path: Path) -> None:
     """FakeModel must return a non-empty plan for action tasks (Phase 2 regression)."""
-    from harbor_backend.orchestration.graph import FakeModel
     from harbor_backend.agent.graph import _plan_node
     from harbor_backend.agent.state import AgentState
+    from harbor_backend.orchestration.graph import FakeModel
 
     model = FakeModel()
     events: list[tuple[str, dict[str, Any]]] = []
+
     def emit(event: str, data: dict[str, Any]) -> None:
         events.append((event, data))
 
     state: AgentState = {
-        "run_id": "t", "root": str(tmp_path), "prompt": "create layout.tsx file and design patterns",
-        "mode": "agent", "model_id": "", "goal": "create layout.tsx file and design patterns",
-        "criteria": ["File exists"], "context_chunks": [], "rules": "", "stopped": False,
-        "paused": False, "stage": "plan", "error": None,
-        "prompt_tokens": 0, "completion_tokens": 0,
-        "tool_calls": [], "changed_files": [], "loop_counts": {}, "verify_retries": 0,
-        "plan": [], "step_index": 0,
+        "run_id": "t",
+        "root": str(tmp_path),
+        "prompt": "create layout.tsx file and design patterns",
+        "mode": "agent",
+        "model_id": "",
+        "goal": "create layout.tsx file and design patterns",
+        "criteria": ["File exists"],
+        "context_chunks": [],
+        "rules": "",
+        "stopped": False,
+        "paused": False,
+        "stage": "plan",
+        "error": None,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "tool_calls": [],
+        "changed_files": [],
+        "loop_counts": {},
+        "verify_retries": 0,
+        "plan": [],
+        "step_index": 0,
     }
     node = _plan_node(model, emit)  # type: ignore[arg-type]
     result = node(state)
@@ -465,14 +605,17 @@ def test_fake_model_returns_plan_for_action_prompt(tmp_path: Path) -> None:
 
 def test_fake_model_does_not_break_chat_service_edit(tmp_path: Path) -> None:
     """FakeModel must still return edit response for chat service mode=edit calls."""
-    from harbor_backend.orchestration.graph import FakeModel
     import json as _json
+
+    from harbor_backend.orchestration.graph import FakeModel
 
     model = FakeModel()
     # Chat service sends {"mode": "edit", "prompt": "...", "context": "..."}
     result = model.generate(
         system="Reply with JSON",
-        prompt=_json.dumps({"mode": "edit", "prompt": "Replace the first line.", "context": "README.md\nold\n"}),
+        prompt=_json.dumps(
+            {"mode": "edit", "prompt": "Replace the first line.", "context": "README.md\nold\n"}
+        ),
         model_id="",
     )
     parsed = _json.loads(result.text)
@@ -483,8 +626,9 @@ def test_fake_model_does_not_break_chat_service_edit(tmp_path: Path) -> None:
 
 def test_fake_model_classify_returns_is_task_for_action(tmp_path: Path) -> None:
     """FakeModel classify stage: raw action prompt → is_task=True."""
-    from harbor_backend.orchestration.graph import FakeModel
     import json as _json
+
+    from harbor_backend.orchestration.graph import FakeModel
 
     model = FakeModel()
     result = model.generate(
@@ -499,8 +643,9 @@ def test_fake_model_classify_returns_is_task_for_action(tmp_path: Path) -> None:
 
 def test_fake_model_orchestration_not_broken(tmp_path: Path) -> None:
     """FakeModel orchestration workflow: Role: prompt → continue=True."""
-    from harbor_backend.orchestration.graph import FakeModel
     import json as _json
+
+    from harbor_backend.orchestration.graph import FakeModel
 
     model = FakeModel()
     result = model.generate(

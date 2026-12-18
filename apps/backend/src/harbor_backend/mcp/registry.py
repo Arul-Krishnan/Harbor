@@ -156,7 +156,17 @@ def write_server(data_dir: Path, server_id: str, patch: dict[str, Any]) -> dict[
         existing = {"id": server_id, **{k: v for k, v in catalog.items()}}
         saved.append(existing)
 
-    for field in ("enabled", "command", "args", "env", "allowedTools", "requiresApproval", "label", "description", "transport"):
+    for field in (
+        "enabled",
+        "command",
+        "args",
+        "env",
+        "allowedTools",
+        "requiresApproval",
+        "label",
+        "description",
+        "transport",
+    ):
         if field in patch:
             existing[field] = patch[field]
 

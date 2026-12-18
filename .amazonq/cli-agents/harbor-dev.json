@@ -1,0 +1,44 @@
+{
+  "name": "harbor-dev",
+  "description": "Harbor IDE development agent. Reads project rules and scope automatically. Write and shell tools require confirmation.",
+  "version": "1.0.0",
+  "context": {
+    "files": [
+      "file://.amazonq/rules/01-harbor-core.md",
+      "file://.amazonq/rules/02-security-and-models.md",
+      "file://.amazonq/rules/03-backend-standards.md",
+      "file://.amazonq/rules/04-desktop-standards.md",
+      "file://.amazonq/rules/05-git-and-release.md",
+      "file://docs/project scope/PROJECT_SCOPE.md"
+    ]
+  },
+  "tools": {
+    "fs_read": {
+      "allowed": true,
+      "requireConfirmation": false
+    },
+    "fs_write": {
+      "allowed": true,
+      "requireConfirmation": true
+    },
+    "fs_replace": {
+      "allowed": true,
+      "requireConfirmation": true
+    },
+    "execute_bash": {
+      "allowed": true,
+      "requireConfirmation": true,
+      "blockedPatterns": [
+        "git push --force",
+        "git push -f",
+        "git reset --hard",
+        "rm -rf",
+        "del /f /s /q",
+        "format "
+      ]
+    }
+  },
+  "shell": "cmd",
+  "workingDirectory": "D:/ide/source/git/Harbor",
+  "systemPrompt": "You are working on the Harbor IDE project on Windows 11 (8 GB VRAM, 16 GB RAM). Always follow the rules in .amazonq/rules/. Use apps\\backend\\.venv\\Scripts\\python.exe for Python. Use pnpm for Node. Never use 'source'. Never push to git or run destructive commands without explicit user confirmation."
+}

@@ -20,13 +20,12 @@ from langgraph.types import interrupt
 
 from harbor_backend.agent import prompts as P
 from harbor_backend.agent.errors import log_stage_error, make_stage_error_event
+from harbor_backend.agent.project_overview import get_overview, overview_as_context
 from harbor_backend.agent.project_overview import invalidate as _invalidate_overview
-from harbor_backend.agent.project_overview import overview_as_context
 from harbor_backend.agent.state import AgentState, PlanStep, ToolCall
 from harbor_backend.agent.tools import (
     ToolError,
     _numbered_lines,
-    _file_outline,
     check_loop,
     create_file,
     dispatch,
@@ -52,19 +51,39 @@ def _noop(_event: str, _data: dict[str, Any]) -> None:
     pass
 
 
+def _check_mtime_invalidation(root: Path) -> bool:
+    """Invalidate overview cache if files changed. Returns True if cache was refreshed."""
+    from harbor_backend.agent.project_overview import _CACHE, _MTIME, _max_mtime  # type: ignore[attr-defined]
+
+    key = str(root)
+    if key not in _CACHE:
+        return True  # will be built fresh
+    current = _max_mtime(root)
+    if current > _MTIME.get(key, 0.0):
+        _invalidate_overview(root)
+        return True
+    return False
+
+
 def _strip_think(text: str) -> str:
     """Remove <think>...</think> blocks before JSON parsing."""
     import re
+
     text = re.sub(r"<think>.*?</think>", "", text, flags=re.IGNORECASE | re.DOTALL)
     text = re.sub(r"<think>.*", "", text, flags=re.IGNORECASE | re.DOTALL)
     return text.strip()
 
 
 def _gen(
-    model: LocalModel, system: str, prompt: str, model_id: str,
+    model: LocalModel,
+    system: str,
+    prompt: str,
+    model_id: str,
     num_predict: int | None = None,
 ) -> tuple[dict[str, Any], int, int]:
-    result = model.generate(system=system, prompt=prompt, model_id=model_id, num_predict=num_predict)
+    result = model.generate(
+        system=system, prompt=prompt, model_id=model_id, num_predict=num_predict
+    )
     parsed = parse_model_json(_strip_think(result.text))
     if not parsed:
         # Retry: feed the bad output back so the model can correct it
@@ -96,24 +115,78 @@ def _add_tokens(state: AgentState, pt: int, ct: int) -> dict[str, Any]:
 
 # ── Node builders ─────────────────────────────────────────────────────────────
 
-_TASK_KEYWORDS = frozenset({
-    "create", "add", "implement", "fix", "build", "write", "refactor",
-    "update", "delete", "remove", "rename", "move", "generate", "make",
-    "install", "run", "execute", "deploy",
-})
-_QUESTION_KEYWORDS = frozenset({
-    "what", "why", "how", "explain", "describe", "show", "list", "tell",
-    "which", "where", "when", "who", "is ", "are ", "does ", "can ",
-    "read", "analyze", "review", "summarize", "check",
-})
+_TASK_KEYWORDS = frozenset(
+    {
+        "create",
+        "add",
+        "implement",
+        "fix",
+        "build",
+        "write",
+        "refactor",
+        "update",
+        "delete",
+        "remove",
+        "rename",
+        "move",
+        "generate",
+        "make",
+        "install",
+        "run",
+        "execute",
+        "deploy",
+    }
+)
+_QUESTION_KEYWORDS = frozenset(
+    {
+        "what",
+        "why",
+        "how",
+        "explain",
+        "describe",
+        "show",
+        "list",
+        "tell",
+        "which",
+        "where",
+        "when",
+        "who",
+        "is ",
+        "are ",
+        "does ",
+        "can ",
+        "read",
+        "analyze",
+        "review",
+        "summarize",
+        "check",
+    }
+)
 # FIX A: negation phrases that override action verbs → always ask mode
 _NO_CHANGE_PHRASES = (
-    "don't change", "do not change", "don't modify", "do not modify",
-    "no code changes", "no changes", "just plan", "only analyze",
-    "only plan", "don't write", "do not write", "don't edit", "do not edit",
-    "don't delete", "do not delete", "read only", "read-only",
-    "just tell me", "just explain", "just describe", "just list",
-    "just analyze", "just review",
+    "don't change",
+    "do not change",
+    "don't modify",
+    "do not modify",
+    "no code changes",
+    "no changes",
+    "just plan",
+    "only analyze",
+    "only plan",
+    "don't write",
+    "do not write",
+    "don't edit",
+    "do not edit",
+    "don't delete",
+    "do not delete",
+    "read only",
+    "read-only",
+    "just tell me",
+    "just explain",
+    "just describe",
+    "just list",
+    "just analyze",
+    "just review",
 )
 
 
@@ -144,7 +217,8 @@ def _rule_classify(prompt: str, mode: str) -> tuple[bool, str] | None:
         # (handles prompts like "In /backend create a FastAPI app...")
         has_action = any(kw in lower for kw in _TASK_KEYWORDS)
         import re as _re
-        has_paths = bool(_re.search(r'[\w/\\]+\.[a-z]{2,4}', prompt))
+
+        has_paths = bool(_re.search(r"[\w/\\]+\.[a-z]{2,4}", prompt))
         if has_action and has_paths:
             return True, mode
         # agent/plan mode but no clear action verb → ambiguous, let LLM decide
@@ -168,24 +242,46 @@ def _classify_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict
             if rule_result is not None:
                 is_task, mode = rule_result
                 elapsed = int((time.perf_counter() - t0) * 1000)
-                emit("stage_output", {"stage": "classify", "text": f"Mode: {mode}, task: {is_task} (rule)", "ms": elapsed})
-                return {"is_task": is_task, "mode": mode, "stage": "classify", **_add_tokens(state, 0, 0)}
+                emit(
+                    "stage_output",
+                    {
+                        "stage": "classify",
+                        "text": f"Mode: {mode}, task: {is_task} (rule)",
+                        "ms": elapsed,
+                    },
+                )
+                return {
+                    "is_task": is_task,
+                    "mode": mode,
+                    "stage": "classify",
+                    **_add_tokens(state, 0, 0),
+                }
 
             system = P.with_rules(P.CLASSIFY, rules)
-            parsed, pt, ct = _gen(model, system, prompt_text, model_id,
-                                  num_predict=P.STAGE_NUM_PREDICT["classify"])
+            parsed, pt, ct = _gen(
+                model, system, prompt_text, model_id, num_predict=P.STAGE_NUM_PREDICT["classify"]
+            )
             is_task = bool(parsed.get("is_task", True))
             raw_mode = str(parsed.get("mode") or ui_mode)
             mode = raw_mode if raw_mode in {"ask", "agent", "plan"} else "agent"
             elapsed = int((time.perf_counter() - t0) * 1000)
-            emit("stage_output", {"stage": "classify", "text": f"Mode: {mode}, task: {is_task}", "ms": elapsed})
-            return {"is_task": is_task, "mode": mode, "stage": "classify", **_add_tokens(state, pt, ct)}
+            emit(
+                "stage_output",
+                {"stage": "classify", "text": f"Mode: {mode}, task: {is_task}", "ms": elapsed},
+            )
+            return {
+                "is_task": is_task,
+                "mode": mode,
+                "stage": "classify",
+                **_add_tokens(state, pt, ct),
+            }
         except Exception as exc:
             run_id = str(state.get("run_id") or "")
             log_stage_error("classify", exc, run_id)
             emit("stage_error", make_stage_error_event("classify", exc))
             # Fall back: treat as a task in agent mode so the run continues
             return {"is_task": True, "mode": str(state.get("mode") or "agent"), "stage": "classify"}
+
     return run
 
 
@@ -205,7 +301,10 @@ def _understand_node(
             if P.is_explicit_prompt(prompt_text):
                 elapsed = int((time.perf_counter() - t0) * 1000)
                 goal = prompt_text[:300]
-                emit("stage_output", {"stage": "understand", "text": goal[:80], "criteria": [], "ms": elapsed})
+                emit(
+                    "stage_output",
+                    {"stage": "understand", "text": goal[:80], "criteria": [], "ms": elapsed},
+                )
                 return {
                     "goal": goal,
                     "criteria": [],
@@ -215,12 +314,16 @@ def _understand_node(
                 }
 
             system = P.with_memory(P.with_rules(P.UNDERSTAND, rules), memory)
-            parsed, pt, ct = _gen(model, system, prompt_text, model_id,
-                                  num_predict=P.STAGE_NUM_PREDICT["understand"])
+            parsed, pt, ct = _gen(
+                model, system, prompt_text, model_id, num_predict=P.STAGE_NUM_PREDICT["understand"]
+            )
             goal = str(parsed.get("goal") or state.get("prompt") or "")
             criteria = list(parsed.get("criteria") or [])
             elapsed = int((time.perf_counter() - t0) * 1000)
-            emit("stage_output", {"stage": "understand", "text": goal, "criteria": criteria, "ms": elapsed})
+            emit(
+                "stage_output",
+                {"stage": "understand", "text": goal, "criteria": criteria, "ms": elapsed},
+            )
             return {
                 "goal": goal,
                 "criteria": criteria,
@@ -234,23 +337,48 @@ def _understand_node(
             emit("stage_error", make_stage_error_event("understand", exc))
             goal = str(state.get("prompt") or "")
             return {"goal": goal, "criteria": [], "rules": "", "stage": "understand"}
+
     return run
 
 
 def _gather_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[str, Any]]:
     def run(state: AgentState) -> dict[str, Any]:
-        # FIX D: no LLM call in gather — read files directly from cached overview
         t0 = time.perf_counter()
         emit("stage", {"stage": "gather"})
         try:
             root = Path(str(state.get("root") or "."))
             from harbor_backend.agent.tools import repo_map as _repo_map
+
+            # Check if any files changed since last cache build
+            cache_refreshed = _check_mtime_invalidation(root)
             overview = overview_as_context(root)
             rmap = _repo_map(root)
+            # Collect key manifest files that exist
+            key_files = []
+            for fname in (
+                "requirements.txt",
+                "package.json",
+                "pyproject.toml",
+                "main.py",
+                "app.py",
+                "tsconfig.json",
+                "README.md",
+            ):
+                if (root / fname).is_file():
+                    key_files.append(fname)
             chunks: list[str] = [f"project_overview:\n{overview}", f"repo_map:\n{rmap[:2000]}"]
+            status = "refreshed" if cache_refreshed else "cached"
+            files_read = ", ".join(key_files[:5]) or "(none)"
             elapsed = int((time.perf_counter() - t0) * 1000)
             emit("context", {"chunks": len(chunks)})
-            emit("stage_output", {"stage": "gather", "text": "Used cached project overview", "ms": elapsed})
+            emit(
+                "stage_output",
+                {
+                    "stage": "gather",
+                    "text": f"Project overview ({status}). Key files: {files_read}",
+                    "ms": elapsed,
+                },
+            )
             return {
                 "context_chunks": chunks,
                 "repo_map": rmap,
@@ -262,21 +390,42 @@ def _gather_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[s
             log_stage_error("gather", exc, run_id)
             emit("stage_error", make_stage_error_event("gather", exc))
             return {"context_chunks": [], "repo_map": "", "stage": "gather"}
+
     return run
 
 
-_AMBIGUOUS_WORDS = frozenset({
-    "which", "where", "what kind", "what type", "should i", "do you want",
-    "which file", "which folder", "which framework",
-})
+_AMBIGUOUS_WORDS = frozenset(
+    {
+        "which",
+        "where",
+        "what kind",
+        "what type",
+        "should i",
+        "do you want",
+        "which file",
+        "which folder",
+        "which framework",
+    }
+)
 
 
 def _is_ambiguous(goal: str) -> bool:
     """Heuristic: only call the model for clarify if the goal is genuinely ambiguous."""
     lower = goal.lower()
     action_words = (
-        "create", "add", "implement", "fix", "build", "write", "refactor",
-        "update", "delete", "remove", "rename", "move", "generate",
+        "create",
+        "add",
+        "implement",
+        "fix",
+        "build",
+        "write",
+        "refactor",
+        "update",
+        "delete",
+        "remove",
+        "rename",
+        "move",
+        "generate",
     )
     has_action = any(w in lower for w in action_words)
     has_ambiguity = any(w in lower for w in _AMBIGUOUS_WORDS)
@@ -292,14 +441,23 @@ def _clarify_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[
         # Skip model call for unambiguous action requests
         if not _is_ambiguous(goal):
             elapsed = int((time.perf_counter() - t0) * 1000)
-            emit("stage_output", {"stage": "clarify", "text": "No clarification needed", "ms": elapsed})
-            return {"clarify_needed": False, "clarify_question": None, "clarify_answer": None, "stage": "clarify"}
+            emit(
+                "stage_output",
+                {"stage": "clarify", "text": "No clarification needed", "ms": elapsed},
+            )
+            return {
+                "clarify_needed": False,
+                "clarify_question": None,
+                "clarify_answer": None,
+                "stage": "clarify",
+            }
         try:
             model_id = str(state.get("model_id") or "")
             system = P.with_rules(P.CLARIFY, str(state.get("rules") or ""))
             prompt = json.dumps({"goal": goal, "criteria": state.get("criteria")})
-            parsed, pt, ct = _gen(model, system, prompt, model_id,
-                                  num_predict=P.STAGE_NUM_PREDICT["clarify"])
+            parsed, pt, ct = _gen(
+                model, system, prompt, model_id, num_predict=P.STAGE_NUM_PREDICT["clarify"]
+            )
             needed = bool(parsed.get("needed", False))
             question = str(parsed.get("question") or "")
             options = list(parsed.get("options") or [])
@@ -314,7 +472,10 @@ def _clarify_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[
                     **_add_tokens(state, pt, ct),
                 }
             elapsed = int((time.perf_counter() - t0) * 1000)
-            emit("stage_output", {"stage": "clarify", "text": "No clarification needed", "ms": elapsed})
+            emit(
+                "stage_output",
+                {"stage": "clarify", "text": "No clarification needed", "ms": elapsed},
+            )
             return {
                 "clarify_needed": False,
                 "clarify_question": None,
@@ -326,14 +487,33 @@ def _clarify_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[
             run_id = str(state.get("run_id") or "")
             log_stage_error("clarify", exc, run_id)
             emit("stage_error", make_stage_error_event("clarify", exc))
-            return {"clarify_needed": False, "clarify_question": None, "clarify_answer": None, "stage": "clarify"}
+            return {
+                "clarify_needed": False,
+                "clarify_question": None,
+                "clarify_answer": None,
+                "stage": "clarify",
+            }
+
     return run
 
 
-_ACTION_VERBS = frozenset({
-    "create", "add", "implement", "fix", "build", "write", "refactor",
-    "update", "delete", "remove", "rename", "move", "generate",
-})
+_ACTION_VERBS = frozenset(
+    {
+        "create",
+        "add",
+        "implement",
+        "fix",
+        "build",
+        "write",
+        "refactor",
+        "update",
+        "delete",
+        "remove",
+        "rename",
+        "move",
+        "generate",
+    }
+)
 
 
 def _requires_file_change(goal: str) -> bool:
@@ -344,17 +524,50 @@ def _requires_file_change(goal: str) -> bool:
 def _check_rewrite_intent(step_text: str) -> bool:
     """Return True if the step explicitly asks to rewrite/replace the whole file."""
     lower = step_text.lower()
-    return any(w in lower for w in ("rewrite", "replace this file", "replace the file", "full rewrite"))
+    return any(
+        w in lower for w in ("rewrite", "replace this file", "replace the file", "full rewrite")
+    )
 
 
 def _read_with_lines(root: Path, path: str, max_chars: int = 6000) -> str:
     """Read current file content with line numbers for edit prompts."""
     from harbor_backend.agent.tools import _contained
+
     target = _contained(root, path)
     if not target.is_file():
         return "(file does not exist yet)"
     text = target.read_text(encoding="utf-8", errors="replace")
     return _numbered_lines(text, max_chars)
+
+
+def _dedup_plan_steps(steps: list[PlanStep], root: Path) -> list[PlanStep]:
+    """Drop blank steps, deduplicate by path (keep last), convert create→edit if file exists."""
+    # Drop blank/empty steps
+    steps = [
+        s for s in steps if str(s.get("text") or "").strip() or str(s.get("path") or "").strip()
+    ]
+    # Deduplicate: for same path, keep the last occurrence
+    seen_paths: dict[str, int] = {}  # path → index in result
+    result: list[PlanStep] = []
+    for step in steps:
+        path = str(step.get("path") or "")
+        stype = str(step.get("type") or "")
+        if path and stype in {"create_file", "edit_file"}:
+            if path in seen_paths:
+                # Replace earlier occurrence with this one
+                result[seen_paths[path]] = step
+            else:
+                seen_paths[path] = len(result)
+                result.append(step)
+        else:
+            result.append(step)
+    # Convert create_file → edit_file if file already exists on disk
+    for i, step in enumerate(result):
+        if str(step.get("type") or "") == "create_file" and step.get("path"):
+            target = (root / str(step["path"]).lstrip("/\\").replace("\\", "/")).resolve()
+            if target.is_file():
+                result[i] = {**step, "type": "edit_file", "merge_note": "exists, will merge"}
+    return result
 
 
 def _parse_steps(raw_steps: list[Any]) -> list[PlanStep]:
@@ -378,8 +591,10 @@ def _parse_steps(raw_steps: list[Any]) -> list[PlanStep]:
                     text = purpose or stype
             else:
                 text = str(
-                    s.get("text") or s.get("description") or
-                    f"{s.get('action', '')} {s.get('target', '')}".strip() or ""
+                    s.get("text")
+                    or s.get("description")
+                    or f"{s.get('action', '')} {s.get('target', '')}".strip()
+                    or ""
                 )
             step: PlanStep = {
                 "id": str(s.get("id") or i + 1),
@@ -394,15 +609,37 @@ def _parse_steps(raw_steps: list[Any]) -> list[PlanStep]:
             }
             steps.append(step)
         elif isinstance(s, str) and s.strip():
-            steps.append(PlanStep(id=str(i + 1), text=s, status="pending", type="", path="",
-                                  purpose="", command="", cwd="", depends_on=[]))
+            steps.append(
+                PlanStep(
+                    id=str(i + 1),
+                    text=s,
+                    status="pending",
+                    type="",
+                    path="",
+                    purpose="",
+                    command="",
+                    cwd="",
+                    depends_on=[],
+                )
+            )
     return steps
 
 
 def _direct_impl_step(goal: str) -> list[PlanStep]:
     """Single fallback step that tells the act node to implement directly."""
-    return [PlanStep(id="1", text=f"Implement directly: {goal}", status="pending",
-                     type="", path="", purpose=goal, command="", cwd="", depends_on=[])]
+    return [
+        PlanStep(
+            id="1",
+            text=f"Implement directly: {goal}",
+            status="pending",
+            type="",
+            path="",
+            purpose=goal,
+            command="",
+            cwd="",
+            depends_on=[],
+        )
+    ]
 
 
 def _plan_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[str, Any]]:
@@ -411,6 +648,7 @@ def _plan_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[str
         emit("stage", {"stage": "plan"})
         model_id = str(state.get("model_id") or "")
         goal = str(state.get("goal") or state.get("prompt") or "")
+        root_path = Path(str(state.get("root") or "."))
         # FIX D: use only overview summary + file list, not full file contents
         # context_chunks[0] is project_overview, context_chunks[1] is repo_map
         chunks = state.get("context_chunks") or []
@@ -419,26 +657,30 @@ def _plan_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[str
         # Trim: overview up to 1500 chars, repo_map up to 1000 chars
         context = overview_chunk[:1500] + ("\n" + repo_chunk[:1000] if repo_chunk else "")
         system = P.with_rules(P.PLAN, str(state.get("rules") or ""))
-        prompt = json.dumps({
-            "goal": goal,
-            "criteria": state.get("criteria"),
-            "clarify_answer": state.get("clarify_answer"),
-            "context": context,
-        })
+        prompt = json.dumps(
+            {
+                "goal": goal,
+                "criteria": state.get("criteria"),
+                "clarify_answer": state.get("clarify_answer"),
+                "context": context,
+            }
+        )
         pt_total = ct_total = 0
         steps: list[PlanStep] = []
         try:
-            parsed, pt, ct = _gen(model, system, prompt, model_id,
-                                  num_predict=P.STAGE_NUM_PREDICT["plan"])
+            parsed, pt, ct = _gen(
+                model, system, prompt, model_id, num_predict=P.STAGE_NUM_PREDICT["plan"]
+            )
             pt_total += pt
             ct_total += ct
             raw_steps = parsed.get("steps") or []
             steps = _parse_steps(raw_steps)
+            # Dedup blank/duplicate steps and fix create→edit for existing files
+            steps = _dedup_plan_steps(steps, root_path)
             # FIX 4: normalize cwd/path in run_command steps
             steps = [P.normalize_step_command(dict(s)) for s in steps]  # type: ignore[arg-type]
 
             # FIX 7: annotate steps where the target file already exists
-            root_path = Path(str(state.get("root") or "."))
             for step in steps:
                 spath = str(step.get("path") or "")
                 stype = str(step.get("type") or "")
@@ -457,11 +699,13 @@ def _plan_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[str
                     P.PLAN + f"\n\nPREVIOUS PLAN WAS INVALID. Errors:\n{error_hint}\n"
                     "Fix ALL errors and return a corrected plan."
                 )
-                parsed2, pt2, ct2 = _gen(model, retry_system, prompt, model_id,
-                                         num_predict=P.STAGE_NUM_PREDICT["plan"])
+                parsed2, pt2, ct2 = _gen(
+                    model, retry_system, prompt, model_id, num_predict=P.STAGE_NUM_PREDICT["plan"]
+                )
                 pt_total += pt2
                 ct_total += ct2
                 steps = _parse_steps(parsed2.get("steps") or [])
+                steps = _dedup_plan_steps(steps, root_path)
                 if steps:
                     emit("stage_output", {"stage": "plan", "text": "Plan re-validated", "ms": 0})
 
@@ -470,12 +714,13 @@ def _plan_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[str
                 retry_system = (
                     P.PLAN + "\n\nIMPORTANT: The previous attempt returned 0 steps. "
                     "You MUST return at least one step with a file path. "
-                    "Example: {\"steps\": [{\"id\": \"1\", \"type\": \"create_file\", "
-                    "\"path\": \"backend/app/main.py\", \"purpose\": \"FastAPI app\", "
-                    "\"depends_on\": []}]}"
+                    'Example: {"steps": [{"id": "1", "type": "create_file", '
+                    '"path": "backend/app/main.py", "purpose": "FastAPI app", '
+                    '"depends_on": []}]}'
                 )
-                parsed2, pt2, ct2 = _gen(model, retry_system, prompt, model_id,
-                                         num_predict=P.STAGE_NUM_PREDICT["plan"])
+                parsed2, pt2, ct2 = _gen(
+                    model, retry_system, prompt, model_id, num_predict=P.STAGE_NUM_PREDICT["plan"]
+                )
                 pt_total += pt2
                 ct_total += ct2
                 steps = _parse_steps(parsed2.get("steps") or [])
@@ -488,13 +733,25 @@ def _plan_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[str
         # Fallback: if still empty and task requires file changes, use direct implementation
         if not steps and _requires_file_change(goal):
             steps = _direct_impl_step(goal)
-            emit("stage_output", {"stage": "plan", "text": "Plan empty — using direct implementation", "ms": 0})
+            emit(
+                "stage_output",
+                {"stage": "plan", "text": "Plan empty — using direct implementation", "ms": 0},
+            )
         elapsed = int((time.perf_counter() - t0) * 1000)
         emit("plan", {"steps": steps})
-        emit("stage_output", {"stage": "plan", "text": f"{len(steps)} step(s) planned", "ms": elapsed})
+        emit(
+            "stage_output",
+            {"stage": "plan", "text": f"{len(steps)} step(s) planned", "ms": elapsed},
+        )
         # FIX 4: emit stage_completed("plan") so the UI can advance the timeline
         emit("stage_completed", {"stage": "plan"})
-        return {"plan": steps, "step_index": 0, "stage": "plan", **_add_tokens(state, pt_total, ct_total)}
+        return {
+            "plan": steps,
+            "step_index": 0,
+            "stage": "plan",
+            **_add_tokens(state, pt_total, ct_total),
+        }
+
     return run
 
 
@@ -508,7 +765,7 @@ def _dependents_of(plan: list[PlanStep], failed_id: str) -> set[str]:
             sid = str(s.get("id") or "")
             if sid in deps:
                 continue
-            for dep in (s.get("depends_on") or []):
+            for dep in s.get("depends_on") or []:
                 if str(dep) == failed_id or str(dep) in deps:
                     deps.add(sid)
                     changed = True
@@ -543,16 +800,19 @@ def _act_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[str,
         # FIX 3: skip steps whose dependencies failed
         current_step = plan[step_index]
         current_id = str(current_step.get("id") or step_index + 1)
-        for dep_id in (current_step.get("depends_on") or []):
+        for dep_id in current_step.get("depends_on") or []:
             dep_step = next((s for s in plan if str(s.get("id")) == str(dep_id)), None)
             if dep_step and dep_step.get("status") in {"failed", "skipped", "denied"}:
                 plan[step_index] = {**plan[step_index], "status": "skipped"}
-                emit("step", {
-                    "index": step_index,
-                    "status": "skipped",
-                    "text": plan[step_index].get("text", ""),
-                    "error": f"Skipped: dependency step {dep_id} {dep_step.get('status')}",
-                })
+                emit(
+                    "step",
+                    {
+                        "index": step_index,
+                        "status": "skipped",
+                        "text": plan[step_index].get("text", ""),
+                        "error": f"Skipped: dependency step {dep_id} {dep_step.get('status')}",
+                    },
+                )
                 return {
                     "plan": plan,
                     "step_index": step_index + 1,
@@ -564,11 +824,14 @@ def _act_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[str,
 
         # Mark step running
         plan[step_index] = {**plan[step_index], "status": "running"}
-        emit("step", {
-            "index": step_index,
-            "status": "running",
-            "text": plan[step_index].get("text", ""),
-        })
+        emit(
+            "step",
+            {
+                "index": step_index,
+                "status": "running",
+                "text": plan[step_index].get("text", ""),
+            },
+        )
 
         step_text = str(plan[step_index].get("text") or "")
         step_type = str(plan[step_index].get("type") or "")
@@ -585,7 +848,11 @@ def _act_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[str,
         if step_type == "run_command" and step_command:
             tool_name = "run_command"
             args = {"command": step_command, "cwd": step_cwd}
-        elif step_type == "create_file" and step_path and not (root / step_path.lstrip("/\\").replace("\\", "/")).resolve().is_file():
+        elif (
+            step_type == "create_file"
+            and step_path
+            and not (root / step_path.lstrip("/\\").replace("\\", "/")).resolve().is_file()
+        ):
             # FIX 1: dedicated content-generation for new files — never rely on open-ended tool-call loop
             try:
                 # Build sibling-file context from already-created files in this run
@@ -595,19 +862,24 @@ def _act_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[str,
                         sib_path = str((tc.get("args") or {}).get("path", ""))
                         if sib_path and sib_path != step_path:
                             try:
-                                sib_content = (root / sib_path.lstrip("/\\").replace("\\", "/")).read_text(encoding="utf-8", errors="replace")[:600]
+                                sib_content = (
+                                    root / sib_path.lstrip("/\\").replace("\\", "/")
+                                ).read_text(encoding="utf-8", errors="replace")[:600]
                                 sibling_ctx += f"\n# {sib_path}\n{sib_content[:400]}\n"
                             except OSError:
                                 pass
                 system = P.with_rules(P.FILE_CONTENT, str(state.get("rules") or ""))
-                prompt = json.dumps({
-                    "path": step_path,
-                    "purpose": step_purpose or step_text,
-                    "goal": state.get("goal"),
-                    "sibling_files": sibling_ctx[:800] if sibling_ctx else None,
-                })
-                parsed, pt, ct = _gen(model, system, prompt, model_id,
-                                      num_predict=P.STAGE_NUM_PREDICT["file_content"])
+                prompt = json.dumps(
+                    {
+                        "path": step_path,
+                        "purpose": step_purpose or step_text,
+                        "goal": state.get("goal"),
+                        "sibling_files": sibling_ctx[:800] if sibling_ctx else None,
+                    }
+                )
+                parsed, pt, ct = _gen(
+                    model, system, prompt, model_id, num_predict=P.STAGE_NUM_PREDICT["file_content"]
+                )
                 content = str(parsed.get("content") or "")
                 # FIX 1: also accept old tool-call format {"tool": "create_file", "args": {"content": "..."}}
                 if not content and parsed.get("tool") == "create_file":
@@ -615,12 +887,19 @@ def _act_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[str,
                 # If model returned "done" with no content, mark as not_executed (not failed)
                 if not content.strip() and parsed.get("tool") == "done":
                     import logging as _logging
+
                     _logging.getLogger("harbor.agent").warning(
                         "create_file step %s: model returned done with no content", step_path
                     )
                     plan[step_index] = {**plan[step_index], "status": "not_executed"}
-                    emit("step", {"index": step_index, "status": "not_executed",
-                                  "error": "Not executed: model returned done with no content"})
+                    emit(
+                        "step",
+                        {
+                            "index": step_index,
+                            "status": "not_executed",
+                            "error": "Not executed: model returned done with no content",
+                        },
+                    )
                     return {
                         "plan": plan,
                         "step_index": step_index + 1,
@@ -636,29 +915,56 @@ def _act_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[str,
                 # Syntax-check Python files
                 if step_path.endswith(".py"):
                     import ast as _ast
+
                     try:
                         _ast.parse(content)
                     except SyntaxError as syn:
                         # Log and attempt one retry with the error
                         import logging as _logging
+
                         _logging.getLogger("harbor.agent").warning(
                             "create_file syntax error for %s: %s — retrying", step_path, syn
                         )
-                        retry_system = system + f"\n\nPREVIOUS CONTENT HAD SYNTAX ERROR: {syn}\nFix it and return corrected content."
-                        parsed2, pt2, ct2 = _gen(model, retry_system, prompt, model_id,
-                                                  num_predict=P.STAGE_NUM_PREDICT["file_content"])
-                        pt += pt2; ct += ct2
+                        retry_system = (
+                            system
+                            + f"\n\nPREVIOUS CONTENT HAD SYNTAX ERROR: {syn}\nFix it and return corrected content."
+                        )
+                        parsed2, pt2, ct2 = _gen(
+                            model,
+                            retry_system,
+                            prompt,
+                            model_id,
+                            num_predict=P.STAGE_NUM_PREDICT["file_content"],
+                        )
+                        pt += pt2
+                        ct += ct2
                         content = str(parsed2.get("content") or content)
                 # Invoke create_file tool directly (goes through path checks)
                 norm_path = normalize_path(root, step_path)
                 entry = create_file(root, norm_path, content)
                 result_str = f"created {norm_path} +{entry['added']}"
-                tc: ToolCall = {"name": "create_file", "args": {"path": step_path, "content": content[:80] + "..."}, "result": result_str, "error": None}
+                tc: ToolCall = {
+                    "name": "create_file",
+                    "args": {"path": step_path, "content": content[:80] + "..."},
+                    "result": result_str,
+                    "error": None,
+                }
                 tool_calls.append(tc)
-                changed_files.append({"path": norm_path, "op": "created", "added": entry["added"], "removed": 0, "status": "pending"})
+                changed_files.append(
+                    {
+                        "path": norm_path,
+                        "op": "created",
+                        "added": entry["added"],
+                        "removed": 0,
+                        "status": "pending",
+                    }
+                )
                 _invalidate_overview(root)
                 plan[step_index] = {**plan[step_index], "status": "done", "tool_call_count": 1}
-                emit("tool_call", {"name": "create_file", "args": {"path": step_path}, "step_index": step_index})
+                emit(
+                    "tool_call",
+                    {"name": "create_file", "args": {"path": step_path}, "step_index": step_index},
+                )
                 emit("tool_result", {"name": "create_file", "result": result_str})
                 emit("step", {"index": step_index, "status": "done", "tool_call_count": 1})
                 return {
@@ -695,31 +1001,33 @@ def _act_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[str,
             # FIX 7: read current file content with line numbers for the prompt
             current_file_ctx = _read_with_lines(root, step_path) if file_exists else ""
             try:
-                from harbor_backend.agent.project_overview import get_overview
                 ov = get_overview(root)
                 layout_hint = ov.get("layout_hint", "src/layouts/Layout.tsx")
                 framework = ov.get("framework", "unknown")
                 system = P.with_rules(P.ACT, str(state.get("rules") or ""))
-                prompt = json.dumps({
-                    "step": step_text,
-                    "step_index": step_index,
-                    "step_type": effective_type,
-                    "path": step_path,
-                    "purpose": step_purpose,
-                    "goal": state.get("goal"),
-                    "context": context[:2000],
-                    "framework": framework,
-                    "layout_hint": layout_hint,
-                    "file_exists": file_exists,
-                    "current_file": current_file_ctx,
-                    "is_rewrite": is_rewrite,
-                    "previous_tool_calls": [
-                        {"name": t.get("name"), "result": (t.get("result") or "")[:200]}
-                        for t in tool_calls[-3:]
-                    ],
-                })
-                parsed, pt, ct = _gen(model, system, prompt, model_id,
-                                      num_predict=P.STAGE_NUM_PREDICT["act"])
+                prompt = json.dumps(
+                    {
+                        "step": step_text,
+                        "step_index": step_index,
+                        "step_type": effective_type,
+                        "path": step_path,
+                        "purpose": step_purpose,
+                        "goal": state.get("goal"),
+                        "context": context[:2000],
+                        "framework": framework,
+                        "layout_hint": layout_hint,
+                        "file_exists": file_exists,
+                        "current_file": current_file_ctx,
+                        "is_rewrite": is_rewrite,
+                        "previous_tool_calls": [
+                            {"name": t.get("name"), "result": (t.get("result") or "")[:200]}
+                            for t in tool_calls[-3:]
+                        ],
+                    }
+                )
+                parsed, pt, ct = _gen(
+                    model, system, prompt, model_id, num_predict=P.STAGE_NUM_PREDICT["act"]
+                )
                 tool_name = str(parsed.get("tool") or "done")
                 args = dict(parsed.get("args") or {})
                 # FIX 2: if model ignores the structured path, override it
@@ -751,25 +1059,27 @@ def _act_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[str,
         else:
             # Unstructured step or verify: fall back to LLM
             try:
-                from harbor_backend.agent.project_overview import get_overview
                 ov = get_overview(root)
                 layout_hint = ov.get("layout_hint", "src/layouts/Layout.tsx")
                 framework = ov.get("framework", "unknown")
                 system = P.with_rules(P.ACT, str(state.get("rules") or ""))
-                prompt = json.dumps({
-                    "step": step_text,
-                    "step_index": step_index,
-                    "goal": state.get("goal"),
-                    "context": context[:2000],
-                    "framework": framework,
-                    "layout_hint": layout_hint,
-                    "previous_tool_calls": [
-                        {"name": t.get("name"), "result": (t.get("result") or "")[:200]}
-                        for t in tool_calls[-3:]
-                    ],
-                })
-                parsed, pt, ct = _gen(model, system, prompt, model_id,
-                                      num_predict=P.STAGE_NUM_PREDICT["act"])
+                prompt = json.dumps(
+                    {
+                        "step": step_text,
+                        "step_index": step_index,
+                        "goal": state.get("goal"),
+                        "context": context[:2000],
+                        "framework": framework,
+                        "layout_hint": layout_hint,
+                        "previous_tool_calls": [
+                            {"name": t.get("name"), "result": (t.get("result") or "")[:200]}
+                            for t in tool_calls[-3:]
+                        ],
+                    }
+                )
+                parsed, pt, ct = _gen(
+                    model, system, prompt, model_id, num_predict=P.STAGE_NUM_PREDICT["act"]
+                )
                 tool_name = str(parsed.get("tool") or "done")
                 args = dict(parsed.get("args") or {})
             except Exception as exc:
@@ -791,8 +1101,14 @@ def _act_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[str,
         if tool_name == "done":
             # FIX B: model said "done" with no tool call → mark as not_executed
             plan[step_index] = {**plan[step_index], "status": "not_executed"}
-            emit("step", {"index": step_index, "status": "not_executed",
-                          "error": "Not executed: model returned done with no tool call"})
+            emit(
+                "step",
+                {
+                    "index": step_index,
+                    "status": "not_executed",
+                    "error": "Not executed: model returned done with no tool call",
+                },
+            )
             return {
                 "plan": plan,
                 "step_index": step_index + 1,
@@ -847,8 +1163,14 @@ def _act_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[str,
                 for j, s in enumerate(plan):
                     if str(s.get("id")) in dep_ids and s.get("status") == "pending":
                         plan[j] = {**plan[j], "status": "skipped"}
-                        emit("step", {"index": j, "status": "skipped",
-                                      "error": f"Skipped: depends on denied step {current_id}"})
+                        emit(
+                            "step",
+                            {
+                                "index": j,
+                                "status": "skipped",
+                                "error": f"Skipped: depends on denied step {current_id}",
+                            },
+                        )
                 return {
                     "plan": plan,
                     "step_index": step_index + 1,
@@ -871,16 +1193,29 @@ def _act_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[str,
                 emit("tool_result", {"name": tool_name, "result": tc["result"]})
                 if tool_name in {"edit_file", "create_file", "delete_file"}:
                     path = str(args.get("path") or "")
-                    _ops = {"edit_file": "modified", "create_file": "created", "delete_file": "deleted"}
+                    _ops = {
+                        "edit_file": "modified",
+                        "create_file": "created",
+                        "delete_file": "deleted",
+                    }
                     op = _ops.get(tool_name, "modified")
                     changed_files.append(
                         {"path": path, "op": op, "added": 0, "removed": 0, "status": "pending"}
                     )
                     _invalidate_overview(root)
-                plan[step_index] = {**plan[step_index], "status": "done",
-                                     "tool_call_count": plan[step_index].get("tool_call_count", 0) + 1}
-                emit("step", {"index": step_index, "status": "done",
-                              "tool_call_count": plan[step_index]["tool_call_count"]})
+                plan[step_index] = {
+                    **plan[step_index],
+                    "status": "done",
+                    "tool_call_count": plan[step_index].get("tool_call_count", 0) + 1,
+                }
+                emit(
+                    "step",
+                    {
+                        "index": step_index,
+                        "status": "done",
+                        "tool_call_count": plan[step_index]["tool_call_count"],
+                    },
+                )
                 break
             except ToolError as exc:
                 stderr = str(exc)
@@ -898,16 +1233,21 @@ def _act_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[str,
                         "Return only edit blocks for the lines that change. "
                         "Keep all existing code. Never return the full file."
                     )
-                    retry_prompt = json.dumps({
-                        "step": step_text,
-                        "path": str(args.get("path", "")),
-                        "purpose": step_purpose,
-                        "error": stderr[:300],
-                        "current_file": current_content,
-                    })
+                    retry_prompt = json.dumps(
+                        {
+                            "step": step_text,
+                            "path": str(args.get("path", "")),
+                            "purpose": step_purpose,
+                            "error": stderr[:300],
+                            "current_file": current_content,
+                        }
+                    )
                     try:
                         parsed2, pt2, ct2 = _gen(
-                            model, retry_system, retry_prompt, model_id,
+                            model,
+                            retry_system,
+                            retry_prompt,
+                            model_id,
                             num_predict=P.STAGE_NUM_PREDICT["act"],
                         )
                         pt += pt2
@@ -937,16 +1277,21 @@ def _act_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[str,
                         "Return a corrected tool call to fix this error. "
                         "You may edit a file or use a different command."
                     )
-                    fix_prompt = json.dumps({
-                        "step": step_text,
-                        "path": str(args.get("path", "")),
-                        "purpose": step_purpose,
-                        "error": stderr[:400],
-                        "goal": state.get("goal"),
-                    })
+                    fix_prompt = json.dumps(
+                        {
+                            "step": step_text,
+                            "path": str(args.get("path", "")),
+                            "purpose": step_purpose,
+                            "error": stderr[:400],
+                            "goal": state.get("goal"),
+                        }
+                    )
                     try:
                         fix_parsed, fix_pt, fix_ct = _gen(
-                            model, fix_system, fix_prompt, model_id,
+                            model,
+                            fix_system,
+                            fix_prompt,
+                            model_id,
                             num_predict=P.STAGE_NUM_PREDICT["act"],
                         )
                         pt += fix_pt
@@ -962,14 +1307,34 @@ def _act_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[str,
                         emit("tool_result", {"name": fix_tool, "result": tc["result"]})
                         if fix_tool in {"edit_file", "create_file", "delete_file"}:
                             fix_path = str(fix_args.get("path") or "")
-                            _ops2 = {"edit_file": "modified", "create_file": "created", "delete_file": "deleted"}
-                            changed_files.append({"path": fix_path, "op": _ops2.get(fix_tool, "modified"),
-                                                  "added": 0, "removed": 0, "status": "pending"})
+                            _ops2 = {
+                                "edit_file": "modified",
+                                "create_file": "created",
+                                "delete_file": "deleted",
+                            }
+                            changed_files.append(
+                                {
+                                    "path": fix_path,
+                                    "op": _ops2.get(fix_tool, "modified"),
+                                    "added": 0,
+                                    "removed": 0,
+                                    "status": "pending",
+                                }
+                            )
                             _invalidate_overview(root)
-                        plan[step_index] = {**plan[step_index], "status": "done",
-                                             "tool_call_count": plan[step_index].get("tool_call_count", 0) + 1}
-                        emit("step", {"index": step_index, "status": "done",
-                                      "tool_call_count": plan[step_index]["tool_call_count"]})
+                        plan[step_index] = {
+                            **plan[step_index],
+                            "status": "done",
+                            "tool_call_count": plan[step_index].get("tool_call_count", 0) + 1,
+                        }
+                        emit(
+                            "step",
+                            {
+                                "index": step_index,
+                                "status": "done",
+                                "tool_call_count": plan[step_index]["tool_call_count"],
+                            },
+                        )
                         fixed = True
                         break
                     except (ToolError, Exception) as fix_exc:
@@ -983,8 +1348,14 @@ def _act_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[str,
                     for j, s in enumerate(plan):
                         if str(s.get("id")) in dep_ids and s.get("status") == "pending":
                             plan[j] = {**plan[j], "status": "skipped"}
-                            emit("step", {"index": j, "status": "skipped",
-                                          "error": f"Skipped: depends on failed step {current_id}"})
+                            emit(
+                                "step",
+                                {
+                                    "index": j,
+                                    "status": "skipped",
+                                    "error": f"Skipped: depends on failed step {current_id}",
+                                },
+                            )
                 break
 
         tool_calls.append(tc)
@@ -998,6 +1369,7 @@ def _act_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[str,
             "stage": "act",
             **_add_tokens(state, pt, ct),
         }
+
     return run
 
 
@@ -1013,10 +1385,18 @@ def _verify_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[s
             changed = state.get("changed_files") or []
             if not changed:
                 emit("verify", {"passed": True, "output": "(no files changed)"})
-                emit("stage_output", {"stage": "verify", "text": "No files changed — skipped", "ms": 0})
-                return {"verify_passed": True, "verify_output": "(no files changed)", "stage": "verify"}
+                emit(
+                    "stage_output",
+                    {"stage": "verify", "text": "No files changed — skipped", "ms": 0},
+                )
+                return {
+                    "verify_passed": True,
+                    "verify_output": "(no files changed)",
+                    "stage": "verify",
+                }
 
             import shutil
+
             from harbor_backend.agent.tools import run_command as _run_cmd
 
             output_parts: list[str] = []
@@ -1033,28 +1413,37 @@ def _verify_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[s
                     break
                 abs_path = str((root / py_path.lstrip("/\\").replace("\\", "/")).resolve())
                 try:
-                    out = _run_cmd(root, f"python -m py_compile \"{abs_path}\"",
-                                   timeout=min(10.0, _remaining()))
+                    out = _run_cmd(
+                        root, f'python -m py_compile "{abs_path}"', timeout=min(10.0, _remaining())
+                    )
                     output_parts.append(f"syntax {py_path}: OK")
                 except Exception as exc:
                     output_parts.append(f"syntax {py_path}: FAILED\n{str(exc)[:200]}")
 
             # TypeScript check for .ts/.tsx files
             ts_files = [p for p in changed_paths if p.endswith((".ts", ".tsx"))]
-            if ts_files and (root / "tsconfig.json").exists() and shutil.which("pnpm") and _remaining() > 10:
+            if (
+                ts_files
+                and (root / "tsconfig.json").exists()
+                and shutil.which("pnpm")
+                and _remaining() > 10
+            ):
                 try:
-                    out = _run_cmd(root, "pnpm tsc --noEmit",
-                                   timeout=min(30.0, _remaining()))
+                    out = _run_cmd(root, "pnpm tsc --noEmit", timeout=min(30.0, _remaining()))
                     output_parts.append("tsc: OK")
                 except Exception as exc:
                     output_parts.append(f"tsc: FAILED\n{str(exc)[:200]}")
 
             # pytest only if tests dir exists, changed files are Python, and time remains
-            if py_files and shutil.which("pytest") and _remaining() > 15 and (
-                (root / "tests").is_dir() or (root / "test").is_dir()
+            if (
+                py_files
+                and shutil.which("pytest")
+                and _remaining() > 15
+                and ((root / "tests").is_dir() or (root / "test").is_dir())
             ):
                 try:
                     from harbor_backend.agent.tools import run_tests as _run_tests
+
                     out = _run_tests(root, timeout=min(30.0, _remaining()))
                     output_parts.append(out[:500])
                 except Exception as exc:
@@ -1066,14 +1455,17 @@ def _verify_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[s
             if _remaining() > 5:
                 model_id = str(state.get("model_id") or "")
                 system = P.with_rules(P.VERIFY, str(state.get("rules") or ""))
-                prompt = json.dumps({
-                    "goal": state.get("goal"),
-                    "changed_files": changed_paths,
-                    "test_output": output[:1000],
-                })
+                prompt = json.dumps(
+                    {
+                        "goal": state.get("goal"),
+                        "changed_files": changed_paths,
+                        "test_output": output[:1000],
+                    }
+                )
                 try:
-                    parsed, pt, ct = _gen(model, system, prompt, model_id,
-                                          num_predict=P.STAGE_NUM_PREDICT["verify"])
+                    parsed, pt, ct = _gen(
+                        model, system, prompt, model_id, num_predict=P.STAGE_NUM_PREDICT["verify"]
+                    )
                     passed = bool(parsed.get("passed", True))
                     issues = list(parsed.get("issues") or [])
                 except Exception:
@@ -1082,7 +1474,11 @@ def _verify_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[s
                 passed, issues, pt, ct = True, [], 0, 0
 
             elapsed = int((time.perf_counter() - t0) * 1000)
-            status_text = "Tests passed" if passed else f"Tests failed: {', '.join(issues[:2]) if issues else 'see output'}"
+            status_text = (
+                "Tests passed"
+                if passed
+                else f"Tests failed: {', '.join(issues[:2]) if issues else 'see output'}"
+            )
             emit("stage_output", {"stage": "verify", "text": status_text, "ms": elapsed})
             emit("verify", {"passed": passed, "output": output[:500], "issues": issues})
             return {
@@ -1096,7 +1492,12 @@ def _verify_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[s
             run_id = str(state.get("run_id") or "")
             log_stage_error("verify", exc, run_id)
             emit("stage_error", make_stage_error_event("verify", exc))
-            return {"verify_passed": True, "verify_output": f"verify error: {exc}", "stage": "verify"}
+            return {
+                "verify_passed": True,
+                "verify_output": f"verify error: {exc}",
+                "stage": "verify",
+            }
+
     return run
 
 
@@ -1115,8 +1516,9 @@ def _report_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[s
                 system = P.with_rules(P.ASK, str(state.get("rules") or ""))
                 context = "\n".join((state.get("context_chunks") or [])[:3])
                 prompt = json.dumps({"question": state.get("prompt"), "context": context[:2000]})
-                parsed, pt, ct = _gen(model, system, prompt, model_id,
-                                      num_predict=P.STAGE_NUM_PREDICT["ask"])
+                parsed, pt, ct = _gen(
+                    model, system, prompt, model_id, num_predict=P.STAGE_NUM_PREDICT["ask"]
+                )
                 answer = str(parsed.get("answer") or state.get("prompt") or "")
                 elapsed = int((time.perf_counter() - t0) * 1000)
                 emit("stage_output", {"stage": "report", "text": answer[:120], "ms": elapsed})
@@ -1143,30 +1545,36 @@ def _report_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[s
             else:
                 run_status = "Completed"
 
-            prompt = json.dumps({
-                "goal": state.get("goal"),
-                "changed_files": [c.get("path") for c in changed],
-                "verify_passed": state.get("verify_passed"),
-                "verify_output": (state.get("verify_output") or "")[:500],
-                "failed_steps": [s.get("text") for s in failed_steps],
-                "error": state.get("error"),
-                "run_status": run_status,
-            })
-            parsed, pt, ct = _gen(model, system, prompt, model_id,
-                                  num_predict=P.STAGE_NUM_PREDICT["report"])
+            prompt = json.dumps(
+                {
+                    "goal": state.get("goal"),
+                    "changed_files": [c.get("path") for c in changed],
+                    "verify_passed": state.get("verify_passed"),
+                    "verify_output": (state.get("verify_output") or "")[:500],
+                    "failed_steps": [s.get("text") for s in failed_steps],
+                    "error": state.get("error"),
+                    "run_status": run_status,
+                }
+            )
+            parsed, pt, ct = _gen(
+                model, system, prompt, model_id, num_predict=P.STAGE_NUM_PREDICT["report"]
+            )
             summary = str(parsed.get("summary") or f"{run_status}.")  # FIX 3: never just "Done"
             next_steps = list(parsed.get("next_steps") or [])
             unfinished = list(parsed.get("unfinished") or [])
             elapsed = int((time.perf_counter() - t0) * 1000)
             emit("stage_output", {"stage": "report", "text": summary, "ms": elapsed})
-            emit("report", {
-                "summary": summary,
-                "changed_files": changed,
-                "verify_passed": state.get("verify_passed"),
-                "next_steps": next_steps,
-                "unfinished": unfinished,
-                "run_status": run_status,
-            })
+            emit(
+                "report",
+                {
+                    "summary": summary,
+                    "changed_files": changed,
+                    "verify_passed": state.get("verify_passed"),
+                    "next_steps": next_steps,
+                    "unfinished": unfinished,
+                    "run_status": run_status,
+                },
+            )
             return {"summary": summary, "stage": "done", **_add_tokens(state, pt, ct)}
         except Exception as exc:
             run_id = str(state.get("run_id") or "")
@@ -1175,6 +1583,7 @@ def _report_node(model: LocalModel, emit: Emit) -> Callable[[AgentState], dict[s
             fallback = str(state.get("goal") or state.get("prompt") or "Run completed.")
             emit("answer", {"answer": fallback})
             return {"summary": fallback, "answer": fallback, "stage": "done"}
+
     return run
 
 
@@ -1185,14 +1594,17 @@ def _remember_node(
         try:
             model_id = str(state.get("model_id") or "")
             system = P.REMEMBER
-            prompt = json.dumps({
-                "prompt": state.get("prompt"),
-                "goal": state.get("goal"),
-                "summary": state.get("summary"),
-                "rules": (state.get("rules") or "")[:500],
-            })
-            parsed, pt, ct = _gen(model, system, prompt, model_id,
-                                  num_predict=P.STAGE_NUM_PREDICT["remember"])
+            prompt = json.dumps(
+                {
+                    "prompt": state.get("prompt"),
+                    "goal": state.get("goal"),
+                    "summary": state.get("summary"),
+                    "rules": (state.get("rules") or "")[:500],
+                }
+            )
+            parsed, pt, ct = _gen(
+                model, system, prompt, model_id, num_predict=P.STAGE_NUM_PREDICT["remember"]
+            )
             facts = [str(f) for f in (parsed.get("facts") or []) if f]
             if facts:
                 emit("memory", {"facts": facts})
@@ -1202,10 +1614,12 @@ def _remember_node(
         except Exception as exc:
             log_stage_error("remember", exc, str(state.get("run_id") or ""))
             return {"memory_facts": [], "stage": "done"}
+
     return run
 
 
 # ── Routing ───────────────────────────────────────────────────────────────────
+
 
 def after_classify(state: AgentState) -> str:
     if state.get("stopped"):
@@ -1271,6 +1685,7 @@ def after_verify(state: AgentState) -> str:
 
 # ── Graph builder ─────────────────────────────────────────────────────────────
 
+
 def build_agent_graph(
     model: LocalModel,
     emit: Emit = _noop,
@@ -1301,9 +1716,7 @@ def build_agent_graph(
     g.add_conditional_edges(
         "understand", after_understand, {"gather": "gather", "report": "report"}
     )
-    g.add_conditional_edges(
-        "gather", after_gather, {"clarify": "clarify", "report": "report"}
-    )
+    g.add_conditional_edges("gather", after_gather, {"clarify": "clarify", "report": "report"})
     g.add_conditional_edges("clarify", after_clarify, {"plan": "plan", "report": "report"})
     g.add_conditional_edges("plan", after_plan, {"act": "act", "report": "report"})
     g.add_conditional_edges("act", after_act, {"act": "act", "verify": "verify"})

@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from harbor_backend.chat.checkpoints import build_file_entry, diff_line_counts, unified_diff
+from harbor_backend.chat.checkpoints import build_file_entry
 from harbor_backend.orchestration.graph import LocalModel
 
 _MODES = {"ask", "edit", "agent", "review", "plan"}
@@ -31,11 +31,11 @@ def start_chat(
     context = _bounded(root)
     system = (
         "Reply with one JSON object only, no markdown fences. "
-        "ask mode: {\"answer\": \"...\"}. "
-        "edit mode: {\"path\": \"file.py\", \"find\": \"old text\", \"replace\": \"new text\"} "
-        "or {\"path\": \"file.py\", \"content\": \"full file text\"} to rewrite the whole file. "
-        "agent mode: {\"answer\": \"what you will do\", \"files\": [{\"path\": \"...\", \"text\": \"...\"}]}. "
-        "plan mode: {\"steps\": [\"step 1\", \"step 2\"]}"
+        'ask mode: {"answer": "..."}. '
+        'edit mode: {"path": "file.py", "find": "old text", "replace": "new text"} '
+        'or {"path": "file.py", "content": "full file text"} to rewrite the whole file. '
+        'agent mode: {"answer": "what you will do", "files": [{"path": "...", "text": "..."}]}. '
+        'plan mode: {"steps": ["step 1", "step 2"]}'
     )
     if rules:
         system = f"{system}\n\nProject rules:\n{rules}"

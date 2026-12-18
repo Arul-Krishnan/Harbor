@@ -13,15 +13,22 @@ Always resolves to an exact installed Ollama tag.
 from __future__ import annotations
 
 import logging
-from typing import Any
 
 logger = logging.getLogger(__name__)
 
 # Roles that map to coding-class models
 _CODING_ROLES = {
-    "senior-developer", "backend-developer", "frontend-developer",
-    "database-engineer", "bug-fixing", "unit-testing", "performance",
-    "coder", "test-writer", "debugger", "refactorer",
+    "senior-developer",
+    "backend-developer",
+    "frontend-developer",
+    "database-engineer",
+    "bug-fixing",
+    "unit-testing",
+    "performance",
+    "coder",
+    "test-writer",
+    "debugger",
+    "refactorer",
 }
 
 # Preferred tag prefixes for coding roles, in priority order
@@ -35,7 +42,8 @@ def _ensure_tag(name: str) -> str:
 
 def _fetch_installed_tags(base_url: str) -> list[str]:
     """Return list of installed Ollama tag names from /api/tags."""
-    from harbor_backend.providers.http import request_json, HttpClientError
+    from harbor_backend.providers.http import HttpClientError, request_json
+
     try:
         body = request_json("GET", f"{base_url.rstrip('/')}/api/tags", timeout=5)
         models = body.get("models") or []
@@ -49,6 +57,7 @@ def _catalog_tag_for_role(role: str, profile: str = "low") -> str | None:
     """Return the catalog-recommended Ollama tag for a role, or None."""
     try:
         from harbor_backend.catalog.loader import load_model_catalog
+
         catalog = load_model_catalog()
         rec = catalog.recommendations.get(role)
         if rec is None:
@@ -84,7 +93,11 @@ def _best_coding_tag(installed: list[str]) -> str | None:
     """Pick the best coding tag from installed list."""
     for prefix in _CODING_PREFIXES:
         for tag in installed:
-            if tag == prefix or tag.startswith(prefix + ":") or tag.startswith(prefix.split(":")[0] + ":"):
+            if (
+                tag == prefix
+                or tag.startswith(prefix + ":")
+                or tag.startswith(prefix.split(":")[0] + ":")
+            ):
                 if prefix in tag or tag.startswith("qwen2.5-coder"):
                     return tag
     # Fallback: any qwen2.5-coder tag
@@ -136,7 +149,6 @@ def resolve_model(
     if role in _CODING_ROLES or not role:
         best = _best_coding_tag(installed)
         if best:
-            msg = f", using {best}" if notice else None
             if notice:
                 notice += f", using {best}"
             return best, notice
@@ -151,13 +163,13 @@ def resolve_model(
         return fallback, notice
 
     raise ModelNotInstalledError(
-        f"No models are installed in Ollama. "
-        f"Download qwen2.5-coder:7b to get started."
+        "No models are installed in Ollama. Download qwen2.5-coder:7b to get started."
     )
 
 
 class ModelNotInstalledError(Exception):
     """Raised when no suitable model can be found."""
+
     pass
 
 
@@ -173,7 +185,7 @@ def preflight_check(
     Returns list of {agentId, role, resolvedTag, ok, notice}.
     """
     installed = _fetch_installed_tags(base_url)
-    installed_set = set(installed)
+    set(installed)
     results = []
     seen: set[str] = set()
 
@@ -188,19 +200,23 @@ def preflight_check(
             role = bot_roles.get(agent_id, agent_id)
             try:
                 resolved, notice = resolve_model(model_id, role, base_url, profile)
-                results.append({
-                    "agentId": agent_id,
-                    "role": role,
-                    "resolvedTag": resolved,
-                    "ok": True,
-                    "notice": notice,
-                })
+                results.append(
+                    {
+                        "agentId": agent_id,
+                        "role": role,
+                        "resolvedTag": resolved,
+                        "ok": True,
+                        "notice": notice,
+                    }
+                )
             except ModelNotInstalledError as exc:
-                results.append({
-                    "agentId": agent_id,
-                    "role": role,
-                    "resolvedTag": None,
-                    "ok": False,
-                    "notice": str(exc),
-                })
+                results.append(
+                    {
+                        "agentId": agent_id,
+                        "role": role,
+                        "resolvedTag": None,
+                        "ok": False,
+                        "notice": str(exc),
+                    }
+                )
     return results

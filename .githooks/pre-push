@@ -1,0 +1,33 @@
+#!/bin/sh
+# Harbor pre-push hook
+# Runs auto-verify --fast (backend pytest + desktop typecheck/lint).
+# Blocks push if broken.
+#
+# Installed by: scripts\setup-hooks.cmd (sets core.hooksPath = .githooks)
+
+ROOT="$(git rev-parse --show-toplevel)"
+
+echo ""
+echo "── pre-push: Harbor fast verification ──────────────────────"
+
+# Detect OS: on Windows Git Bash, COMSPEC is set
+if [ -n "$COMSPEC" ]; then
+  # Windows: call the cmd script via cmd.exe
+  cmd.exe /c "\"$ROOT\\scripts\\auto-verify.cmd\" --fast"
+  STATUS=$?
+else
+  # Linux/macOS (CI): delegate to verify.mjs
+  node "$ROOT/scripts/verify.mjs" --fast
+  STATUS=$?
+fi
+
+if [ "$STATUS" -ne 0 ]; then
+  echo ""
+  echo "FAIL: pre-push verification failed. Push blocked."
+  echo "      Fix the errors above and retry."
+  exit 1
+fi
+
+echo "── pre-push: all checks passed ✓ ───────────────────────────"
+echo ""
+exit 0

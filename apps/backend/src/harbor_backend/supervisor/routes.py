@@ -20,7 +20,7 @@ from harbor_backend.models.local_engines import read_engines
 from harbor_backend.orchestration.graph import WorkflowError, build_model
 from harbor_backend.providers.resolver import preflight_check
 from harbor_backend.supervisor.runner import run_team
-from harbor_backend.supervisor.schema import TeamRunRecord, TeamRunRequest, TeamRunStep
+from harbor_backend.supervisor.schema import TeamRunRecord, TeamRunRequest
 
 router = APIRouter()
 
@@ -55,6 +55,7 @@ def _ollama_url(settings: Any) -> str:
 
 # ── Preflight ─────────────────────────────────────────────────────────────────
 
+
 @router.post("/supervisor/preflight")
 async def preflight(
     payload: dict[str, Any],
@@ -70,7 +71,7 @@ async def preflight(
     bot_store = BotStore(_db(request))
     bot_roles: dict[str, str] = {}
     for step in steps:
-        for bot_id in (step.get("botIds") or []):
+        for bot_id in step.get("botIds") or []:
             bot = await bot_store.get(bot_id)
             if bot:
                 bot_roles[bot_id] = bot.role
@@ -126,7 +127,8 @@ async def start_team_run(
                 bot_roles[bot_id] = bot.role
 
     # Resolve the model_id once (used for all subagents)
-    from harbor_backend.providers.resolver import resolve_model, ModelNotInstalledError
+    from harbor_backend.providers.resolver import ModelNotInstalledError, resolve_model
+
     base_url = _ollama_url(settings)
     resolved_model_id = req.model_id
     if provider == "ollama" and not resolved_model_id:
@@ -136,6 +138,7 @@ async def start_team_run(
             )
             if notice:
                 import logging
+
                 logging.getLogger(__name__).info("team run model resolved: %s", notice)
         except ModelNotInstalledError as exc:
             raise _err(409, "no_model", str(exc)) from exc
@@ -241,15 +244,14 @@ async def get_team_run(
     request: Request,
     _: None = Depends(require_token),
 ) -> dict[str, Any]:
-    row = await _db(request).fetchone(
-        "SELECT document FROM team_runs WHERE id = ?", (run_id,)
-    )
+    row = await _db(request).fetchone("SELECT document FROM team_runs WHERE id = ?", (run_id,))
     if row is None:
         raise _err(404, "not_found", "Team run not found.")
     return json.loads(str(row["document"]))
 
 
 # ── Saved workflows ───────────────────────────────────────────────────────────
+
 
 @router.get("/supervisor/workflows")
 async def list_workflows(
@@ -295,13 +297,12 @@ async def delete_workflow(
     request: Request,
     _: None = Depends(require_token),
 ) -> dict[str, Any]:
-    await _db(request).execute(
-        "DELETE FROM saved_workflows WHERE id = ?", (workflow_id,)
-    )
+    await _db(request).execute("DELETE FROM saved_workflows WHERE id = ?", (workflow_id,))
     return {"deleted": workflow_id}
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
+
 
 async def _save_run(request: Request, record: TeamRunRecord) -> None:
     doc = record.model_dump(by_alias=True)

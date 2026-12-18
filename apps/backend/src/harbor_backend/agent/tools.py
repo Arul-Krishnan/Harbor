@@ -9,7 +9,7 @@ import re
 import subprocess
 import sys
 import time
-from pathlib import Path, PurePosixPath, PureWindowsPath
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from harbor_backend.chat.checkpoints import build_file_entry
@@ -30,12 +30,27 @@ _IS_WINDOWS = sys.platform == "win32"
 
 # Commands that should never block the run (long-running servers)
 _BLOCKING_PATTERNS = (
-    "uvicorn ", "uvicorn", "npm run dev", "npm start", "pnpm dev",
-    "vite", "flask run", "django runserver", "python -m http.server",
-    "node server", "nodemon",
+    "uvicorn ",
+    "uvicorn",
+    "npm run dev",
+    "npm start",
+    "pnpm dev",
+    "vite",
+    "flask run",
+    "django runserver",
+    "python -m http.server",
+    "node server",
+    "nodemon",
 )
 # Commands that need a longer timeout (package installs)
-_INSTALL_PATTERNS = ("pip install", "pip3 install", "npm install", "pnpm add", "pnpm install", "yarn add")
+_INSTALL_PATTERNS = (
+    "pip install",
+    "pip3 install",
+    "npm install",
+    "pnpm add",
+    "pnpm install",
+    "yarn add",
+)
 
 # Unix→Windows shell translations
 _UNIX_TRANSLATIONS: list[tuple[re.Pattern[str], str]] = [
@@ -159,6 +174,7 @@ def check_loop(loop_counts: dict[str, int], key: str, max_repeats: int = 3) -> N
 
 # ── Individual tools ──────────────────────────────────────────────────────────
 
+
 def read_file(root: Path, path: str, max_chars: int = 8000) -> str:
     target = _contained(root, path)
     if not target.is_file():
@@ -172,11 +188,14 @@ def read_file(root: Path, path: str, max_chars: int = 8000) -> str:
 def search_files(root: Path, pattern: str, max_results: int = 30) -> str:
     """ripgrep search; falls back to Python glob if rg is unavailable."""
     import shutil
+
     if shutil.which("rg"):
         try:
             result = subprocess.run(
                 ["rg", "--line-number", "--max-count", "3", "-e", pattern, str(root)],
-                capture_output=True, text=True, timeout=10,
+                capture_output=True,
+                text=True,
+                timeout=10,
             )
             lines = result.stdout.splitlines()[:max_results]
             return "\n".join(lines) or "(no matches)"
@@ -206,6 +225,7 @@ def search_files(root: Path, pattern: str, max_results: int = 30) -> str:
 
 # ── Edit helpers ─────────────────────────────────────────────────────────────
 
+
 def _detect_encoding(raw: bytes) -> tuple[str, bool]:
     """Return (encoding, has_bom). Detects UTF-8 BOM only."""
     if raw[:3] == b"\xef\xbb\xbf":
@@ -231,6 +251,7 @@ def _read_file_raw(target: Path) -> tuple[str, str, bool]:
 def _write_file_atomic(target: Path, text: str, line_ending: str, has_bom: bool) -> None:
     """Write atomically: temp file → rename. Preserves CRLF and BOM."""
     import tempfile
+
     # Normalise to LF then re-apply desired line ending
     normalised = text.replace("\r\n", "\n").replace("\r", "\n")
     if line_ending == "\r\n":
@@ -266,6 +287,7 @@ def _fuzzy_find(text: str, pattern: str, threshold: float = 0.8) -> int:
     """Return start index of best fuzzy match of pattern in text, or -1.
     Uses SequenceMatcher ratio; only accepts matches above threshold."""
     import difflib
+
     pat_lines = pattern.splitlines()
     txt_lines = text.splitlines()
     if not pat_lines:
@@ -293,6 +315,7 @@ def _fuzzy_find(text: str, pattern: str, threshold: float = 0.8) -> int:
 def _strip_whitespace(s: str) -> str:
     """Collapse runs of whitespace for tolerant matching."""
     import re
+
     return re.sub(r"[ \t]+", " ", s).strip()
 
 
@@ -320,18 +343,18 @@ def _find_in_text(text: str, old_text: str) -> int:
 def _count_symbols(text: str) -> set[str]:
     """Extract top-level function/class/export/route names from text."""
     import re
+
     symbols: set[str] = set()
     for m in re.finditer(
         r"^(?:def |class |export (?:default )?(?:function |class )?|@app\.(?:get|post|put|delete|patch)\()([\w]+)",
-        text, re.MULTILINE,
+        text,
+        re.MULTILINE,
     ):
         symbols.add(m.group(1))
     return symbols
 
 
-def _check_deletion_guard(
-    original: str, updated: str, step_purpose: str
-) -> str | None:
+def _check_deletion_guard(original: str, updated: str, step_purpose: str) -> str | None:
     """Return a warning string if the edit removes too much, else None."""
     orig_lines = [l for l in original.splitlines() if l.strip()]
     new_lines = [l for l in updated.splitlines() if l.strip()]
@@ -361,10 +384,10 @@ def _check_deletion_guard(
 def _merge_imports(original: str, new_imports: str) -> str:
     """Merge new_imports into the existing import block, skipping duplicates."""
     import re
+
     existing_lines = set(original.splitlines())
     to_add = [
-        line for line in new_imports.splitlines()
-        if line.strip() and line not in existing_lines
+        line for line in new_imports.splitlines() if line.strip() and line not in existing_lines
     ]
     if not to_add:
         return original
@@ -382,6 +405,7 @@ def _merge_imports(original: str, new_imports: str) -> str:
 def _file_outline(text: str, max_lines: int = 60) -> str:
     """Return imports + function/class signatures for large-file context."""
     import re
+
     lines = text.splitlines()
     outline: list[str] = []
     for i, line in enumerate(lines, 1):
@@ -395,17 +419,17 @@ def _file_outline(text: str, max_lines: int = 60) -> str:
 def _numbered_lines(text: str, max_chars: int = 6000) -> str:
     """Return text with line numbers, truncated to max_chars."""
     lines = text.splitlines()
-    numbered = "\n".join(f"{i+1:4d}: {l}" for i, l in enumerate(lines))
+    numbered = "\n".join(f"{i + 1:4d}: {l}" for i, l in enumerate(lines))
     if len(numbered) > max_chars:
         outline = _file_outline(text)
         return (
-            f"[File too large — showing outline only]\n{outline}\n"
-            f"[Full file: {len(lines)} lines]"
+            f"[File too large — showing outline only]\n{outline}\n[Full file: {len(lines)} lines]"
         )
     return numbered
 
 
 # ── edit_file: multi-block search/replace + insert operations ─────────────────
+
 
 def edit_file(
     root: Path,
@@ -454,10 +478,13 @@ def edit_file(
             new_text = str(edit.get("new_text", ""))
             idx = _find_in_text(updated, marker)
             if idx == -1:
-                raise ToolError(
-                    f"insert_before_text: marker not found in {path}: {marker[:80]!r}"
-                )
-            updated = updated[:idx] + new_text + ("\n" if not new_text.endswith("\n") else "") + updated[idx:]
+                raise ToolError(f"insert_before_text: marker not found in {path}: {marker[:80]!r}")
+            updated = (
+                updated[:idx]
+                + new_text
+                + ("\n" if not new_text.endswith("\n") else "")
+                + updated[idx:]
+            )
             continue
         if "merge_imports" in edit:
             updated = _merge_imports(updated, str(edit["merge_imports"]))
@@ -483,7 +510,7 @@ def edit_file(
                 f"The text to find matches more than once in {path}. "
                 "Make old_text longer to be unambiguous."
             )
-        updated = updated[:idx] + new_text + updated[idx + len(old_text):]
+        updated = updated[:idx] + new_text + updated[idx + len(old_text) :]
 
     # Conflict detection: re-read and check hash
     current_hash = hashlib.sha256(target.read_bytes()).hexdigest()
@@ -491,7 +518,7 @@ def edit_file(
         # File changed on disk — re-read and re-apply
         updated_text2, line_ending2, has_bom2 = _read_file_raw(target)
         updated2 = updated_text2
-        for edit in (edits or []):
+        for edit in edits or []:
             if edit.get("append_to_end"):
                 updated2 = updated2.rstrip("\n") + "\n" + str(edit.get("new_text", ""))
             elif "insert_after_line" in edit:
@@ -505,7 +532,7 @@ def edit_file(
                 new_text = str(edit.get("new_text", ""))
                 idx2 = _find_in_text(updated2, old_text)
                 if idx2 != -1:
-                    updated2 = updated2[:idx2] + new_text + updated2[idx2 + len(old_text):]
+                    updated2 = updated2[:idx2] + new_text + updated2[idx2 + len(old_text) :]
         updated = updated2
         line_ending, has_bom = line_ending2, has_bom2
         original_text = updated_text2
@@ -525,9 +552,7 @@ def create_file(root: Path, path: str, content: str) -> dict[str, Any]:
     Use edit_file for existing files."""
     target = _contained(root, path)
     if target.is_file():
-        raise ToolError(
-            f"{path} already exists. Use edit_file to modify existing files."
-        )
+        raise ToolError(f"{path} already exists. Use edit_file to modify existing files.")
     entry = build_file_entry(root, path, content, op="created")
     target.parent.mkdir(parents=True, exist_ok=True)
     # Detect desired line ending from content
@@ -628,6 +653,7 @@ def run_command(
 def run_tests(root: Path, path_filter: str = "", timeout: float = 60.0) -> str:
     """Run pytest or npm test and return trimmed output."""
     import shutil
+
     if (root / "package.json").exists() and shutil.which("pnpm"):
         cmd = f"pnpm test -- {path_filter}".strip()
     elif shutil.which("pytest"):
@@ -664,8 +690,15 @@ SAFE_COMMANDS: set[str] = {"pytest", "pnpm test", "npm test", "python -m pytest"
 
 DESTRUCTIVE_TOOLS = {"delete_file", "run_command", "run_tests"}
 APPROVAL_REQUIRED_PATTERNS = (
-    "rm ", "del ", "pip install", "npm install", "pnpm add", "curl ", "wget "
+    "rm ",
+    "del ",
+    "pip install",
+    "npm install",
+    "pnpm add",
+    "curl ",
+    "wget ",
 )
+
 
 # Per-project allow-always patterns stored in <root>/.harbor/allow_commands.json
 def _load_allow_always(root: Path) -> list[str]:
@@ -675,6 +708,7 @@ def _load_allow_always(root: Path) -> list[str]:
         return []
     try:
         import json as _json
+
         data = _json.loads(cfg.read_text(encoding="utf-8"))
         return [str(p) for p in (data if isinstance(data, list) else data.get("allow", []))]
     except Exception:
@@ -684,6 +718,7 @@ def _load_allow_always(root: Path) -> list[str]:
 def save_allow_always(root: Path, pattern: str) -> None:
     """Append a command pattern to the project allow-always list."""
     import json as _json
+
     cfg = root / ".harbor" / "allow_commands.json"
     cfg.parent.mkdir(parents=True, exist_ok=True)
     existing = _load_allow_always(root)
@@ -724,8 +759,13 @@ def dispatch(
         if edits is not None:
             entry = edit_file(root, path, edits=list(edits), step_purpose=step_purpose)
         else:
-            entry = edit_file(root, path, str(args.get("find", "")), str(args.get("replace", "")),
-                              step_purpose=step_purpose)
+            entry = edit_file(
+                root,
+                path,
+                str(args.get("find", "")),
+                str(args.get("replace", "")),
+                step_purpose=step_purpose,
+            )
         warn = entry.get("deletion_warning", "")
         suffix = f" ⚠ {warn}" if warn else ""
         return f"edited {path} +{entry['added']} -{entry['removed']}{suffix}"
@@ -736,8 +776,12 @@ def dispatch(
         if target.is_file():
             content = str(args.get("content", ""))
             # Use append_to_end to add new content without wiping existing
-            entry = edit_file(root, path, edits=[{"append_to_end": True, "new_text": content}],
-                              step_purpose="extend existing file")
+            entry = edit_file(
+                root,
+                path,
+                edits=[{"append_to_end": True, "new_text": content}],
+                step_purpose="extend existing file",
+            )
             warn = entry.get("deletion_warning", "")
             suffix = f" ⚠ {warn}" if warn else ""
             return f"extended {path} (file existed) +{entry['added']} -{entry['removed']}{suffix}"

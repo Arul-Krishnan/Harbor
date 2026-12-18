@@ -15,6 +15,7 @@ from harbor_backend.db import Database
 
 try:
     import yaml  # type: ignore[import-untyped]
+
     _HAS_YAML = True
 except ImportError:
     _HAS_YAML = False
@@ -68,9 +69,7 @@ class BotStore:
         return result, errors
 
     async def get(self, bot_id: str) -> BotDefinition | None:
-        row = await self._db.fetchone(
-            "SELECT document FROM bots WHERE id = ?", (bot_id,)
-        )
+        row = await self._db.fetchone("SELECT document FROM bots WHERE id = ?", (bot_id,))
         if row is not None:
             return BotDefinition.model_validate_json(str(row["document"]))
         # Fall back to starter
@@ -99,9 +98,7 @@ class BotStore:
 
     # ── Project-scoped YAML bots ──────────────────────────────────────────────
 
-    def load_project_bots(
-        self, root: Path
-    ) -> tuple[list[BotDefinition], list[dict[str, Any]]]:
+    def load_project_bots(self, root: Path) -> tuple[list[BotDefinition], list[dict[str, Any]]]:
         bots_dir = root / ".harbor" / "bots"
         if not bots_dir.is_dir():
             return [], []

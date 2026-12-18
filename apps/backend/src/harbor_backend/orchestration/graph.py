@@ -19,8 +19,9 @@ from harbor_backend.providers.engines import GenerateResult
 class LocalModel(Protocol):
     engine: str
 
-    def generate(self, *, system: str, prompt: str, model_id: str,
-                 num_predict: int | None = None) -> GenerateResult: ...
+    def generate(
+        self, *, system: str, prompt: str, model_id: str, num_predict: int | None = None
+    ) -> GenerateResult: ...
 
 
 class WorkflowError(Exception):
@@ -47,8 +48,9 @@ class FakeModel:
     def __init__(self) -> None:
         self.calls: list[str] = []
 
-    def generate(self, *, system: str, prompt: str, model_id: str,
-                  num_predict: int | None = None) -> GenerateResult:
+    def generate(
+        self, *, system: str, prompt: str, model_id: str, num_predict: int | None = None
+    ) -> GenerateResult:
         del system, model_id, num_predict
         self.calls.append(prompt)
         if "FAIL_ONCE" in prompt and prompt not in self.calls[:-1]:
@@ -71,20 +73,27 @@ def _fake_body(prompt: str) -> dict[str, Any]:
     # Chat service calls have {"mode": "ask"|"edit"|"agent"|"review"|"plan",
     # "prompt": ..., "context": ...} — skip agent detection for those.
     _is_chat_service = (
-        isinstance(loaded, dict)
-        and "mode" in loaded
-        and "prompt" in loaded
-        and "context" in loaded
+        isinstance(loaded, dict) and "mode" in loaded and "prompt" in loaded and "context" in loaded
     )
     if isinstance(loaded, dict) and not _is_chat_service:
         # gather stage: goal + repo_map
         if "goal" in loaded and "repo_map" in loaded:
             return {"reads": [], "searches": []}
         # clarify stage: goal + criteria, no context/step
-        if "goal" in loaded and "criteria" in loaded and "context" not in loaded and "step" not in loaded:
+        if (
+            "goal" in loaded
+            and "criteria" in loaded
+            and "context" not in loaded
+            and "step" not in loaded
+        ):
             return {"needed": False, "question": "", "options": []}
         # plan stage: goal + context + criteria, no step
-        if "goal" in loaded and "context" in loaded and "criteria" in loaded and "step" not in loaded:
+        if (
+            "goal" in loaded
+            and "context" in loaded
+            and "criteria" in loaded
+            and "step" not in loaded
+        ):
             goal_text = str(loaded.get("goal") or "")
             path = "src/layouts/Layout.tsx"
             if "layout" in goal_text.lower():
@@ -97,9 +106,17 @@ def _fake_body(prompt: str) -> dict[str, Any]:
                 path = "src/util.ts"
             elif "backend" in goal_text.lower() or "fastapi" in goal_text.lower():
                 path = "backend/app/main.py"
-            return {"steps": [{"id": "1", "type": "create_file", "path": path,
-                               "purpose": f"Create {path} with implementation",
-                               "depends_on": []}]}
+            return {
+                "steps": [
+                    {
+                        "id": "1",
+                        "type": "create_file",
+                        "path": path,
+                        "purpose": f"Create {path} with implementation",
+                        "depends_on": [],
+                    }
+                ]
+            }
         # act stage: step + goal
         if "step" in loaded and "goal" in loaded:
             step_text = str(loaded.get("step") or "")
@@ -108,11 +125,33 @@ def _fake_body(prompt: str) -> dict[str, Any]:
             path = step_path or layout_hint
             if "hello" in step_text.lower():
                 path = step_path or "src/hello.ts"
-                return {"tool": "create_file", "args": {"path": path, "content": "export function hello() { return 'hello'; }\n"}, "reasoning": "creating file"}
+                return {
+                    "tool": "create_file",
+                    "args": {
+                        "path": path,
+                        "content": "export function hello() { return 'hello'; }\n",
+                    },
+                    "reasoning": "creating file",
+                }
             if "subtract" in step_text.lower():
                 path = step_path or "src/util.ts"
-                return {"tool": "edit_file", "args": {"path": path, "find": "", "replace": "export function subtract(a: number, b: number) { return a - b; }\n"}, "reasoning": "adding subtract"}
-            return {"tool": "create_file", "args": {"path": path, "content": "export default function Layout({ children }: { children: React.ReactNode }) {\n  return <div>{children}</div>;\n}\n"}, "reasoning": "creating layout"}
+                return {
+                    "tool": "edit_file",
+                    "args": {
+                        "path": path,
+                        "find": "",
+                        "replace": "export function subtract(a: number, b: number) { return a - b; }\n",
+                    },
+                    "reasoning": "adding subtract",
+                }
+            return {
+                "tool": "create_file",
+                "args": {
+                    "path": path,
+                    "content": "export default function Layout({ children }: { children: React.ReactNode }) {\n  return <div>{children}</div>;\n}\n",
+                },
+                "reasoning": "creating layout",
+            }
         # verify stage: changed_files
         if "changed_files" in loaded:
             return {"passed": True, "issues": [], "fix": ""}
@@ -126,7 +165,13 @@ def _fake_body(prompt: str) -> dict[str, Any]:
         if "question" in loaded and "goal" not in loaded:
             return {"answer": "This is a local-only IDE. No data leaves your machine."}
         # understand stage: goal key alone (from _gen called with just the prompt)
-        if "goal" in loaded and "context" not in loaded and "criteria" not in loaded and "step" not in loaded and "repo_map" not in loaded:
+        if (
+            "goal" in loaded
+            and "context" not in loaded
+            and "criteria" not in loaded
+            and "step" not in loaded
+            and "repo_map" not in loaded
+        ):
             return {
                 "goal": str(loaded.get("goal") or ""),
                 "criteria": ["Task is completed", "No errors"],
@@ -136,8 +181,21 @@ def _fake_body(prompt: str) -> dict[str, Any]:
     # classify/understand stages send raw prompt string (not JSON)
     # Orchestration _call_agent prompts start with "Role: " — don't intercept those.
     if not isinstance(loaded, dict) and not raw.startswith("Role:"):
-        action_words = ("create", "add", "implement", "fix", "build", "write", "refactor",
-                        "update", "delete", "remove", "rename", "move", "generate")
+        action_words = (
+            "create",
+            "add",
+            "implement",
+            "fix",
+            "build",
+            "write",
+            "refactor",
+            "update",
+            "delete",
+            "remove",
+            "rename",
+            "move",
+            "generate",
+        )
         is_task = any(w in raw.lower() for w in action_words)
         return {
             "is_task": is_task,
@@ -257,8 +315,9 @@ class _CloudAdapter:
         self._api_key = api_key
         self._base_url = base_url
 
-    def generate(self, *, system: str, prompt: str, model_id: str,
-                  num_predict: int | None = None) -> GenerateResult:
+    def generate(
+        self, *, system: str, prompt: str, model_id: str, num_predict: int | None = None
+    ) -> GenerateResult:
         from harbor_backend.providers.cloud_providers import (
             anthropic_generate,
             cohere_generate,

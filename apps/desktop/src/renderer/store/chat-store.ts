@@ -80,6 +80,7 @@ export interface ChatSession {
   title: string;
   messages: ChatMessage[];
   createdAt: number;
+  rootPath?: string;  // project root — sessions are scoped per project
 }
 
 interface ChatStore {
@@ -89,7 +90,7 @@ interface ChatStore {
   setActiveBotId: (id: string | null) => void;
   chatPanelOpen: boolean;
   setChatPanelOpen: (open: boolean) => void;
-  newSession: () => string;
+  newSession: (rootPath?: string) => string;
   setActiveSession: (id: string) => void;
   deleteSession: (id: string) => void;
   renameSession: (id: string, title: string) => void;
@@ -144,13 +145,14 @@ export const useChatStore = create<ChatStore>((set, get) => ({
   setActiveBotId: (activeBotId) => set({ activeBotId }),
   chatPanelOpen: false,
   setChatPanelOpen: (open) => set({ chatPanelOpen: open }),
-  newSession: () => {
+  newSession: (rootPath?: string) => {
     const id = makeId();
     const session: ChatSession = {
       id,
       title: "New chat",
       messages: [],
       createdAt: Date.now(),
+      rootPath,
     };
     set((state) => {
       const sessions = [...state.sessions, session];

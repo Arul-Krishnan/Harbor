@@ -23,7 +23,6 @@ import time
 from typing import Any
 
 from harbor_backend.orchestration.graph import LocalModel
-from harbor_backend.providers.http import HttpClientError
 from harbor_backend.providers.json_text import parse_model_json
 from harbor_backend.supervisor.schema import SubagentResult, TeamRunStep
 
@@ -32,13 +31,13 @@ agent_logger = logging.getLogger("harbor.agent")
 
 _SUPERVISOR_SYSTEM = (
     "You are a supervisor AI. You receive subagent results and produce a final summary. "
-    "Reply with one JSON object: {\"summary\": \"...\", \"status\": \"done\"|\"needs-revision\", "
-    "\"next_agent\": \"agent_id or null\"}."
+    'Reply with one JSON object: {"summary": "...", "status": "done"|"needs-revision", '
+    '"next_agent": "agent_id or null"}.'
 )
 
 _SUBAGENT_SYSTEM = (
     "You are a subagent. Complete the assigned task and reply with one JSON object: "
-    "{\"summary\": \"...\", \"files_changed\": [\"path\"], \"evidence\": \"...\", \"status\": \"done\"|\"failed\"}."
+    '{"summary": "...", "files_changed": ["path"], "evidence": "...", "status": "done"|"failed"}.'
 )
 
 # Errors that should not be retried
@@ -99,12 +98,15 @@ def run_team(
                     step_failed = True
                     failed_at = f"{step.id}/{agent_id}"
                     failed_reason = result.error or "subagent failed"
-                    _emit("team_step", {
-                        "stepId": step.id,
-                        "status": "failed",
-                        "agentId": agent_id,
-                        "error": failed_reason,
-                    })
+                    _emit(
+                        "team_step",
+                        {
+                            "stepId": step.id,
+                            "status": "failed",
+                            "agentId": agent_id,
+                            "error": failed_reason,
+                        },
+                    )
                     break
 
         elif step.kind == "parallel":
@@ -130,9 +132,7 @@ def run_team(
             max_rounds = max_reviewer_rounds if max_reviewer_rounds is not None else step.max_rounds
             approved = False
             for round_num in range(max_rounds):
-                _emit("team_step", {
-                    "stepId": step.id, "round": round_num + 1, "status": "running"
-                })
+                _emit("team_step", {"stepId": step.id, "round": round_num + 1, "status": "running"})
                 coder_result, pt, ct = _run_subagent(
                     coder_id, context, model, model_id, bot_system_prompts, _emit
                 )
@@ -145,12 +145,15 @@ def run_team(
                     step_failed = True
                     failed_at = f"{step.id}/{coder_id}"
                     failed_reason = coder_result.error or "coder failed"
-                    _emit("team_step", {
-                        "stepId": step.id,
-                        "status": "failed",
-                        "agentId": coder_id,
-                        "error": failed_reason,
-                    })
+                    _emit(
+                        "team_step",
+                        {
+                            "stepId": step.id,
+                            "status": "failed",
+                            "agentId": coder_id,
+                            "error": failed_reason,
+                        },
+                    )
                     break
 
                 review_result, pt2, ct2 = _run_subagent(
@@ -165,12 +168,15 @@ def run_team(
                     step_failed = True
                     failed_at = f"{step.id}/{reviewer_id}"
                     failed_reason = review_result.error or "reviewer failed"
-                    _emit("team_step", {
-                        "stepId": step.id,
-                        "status": "failed",
-                        "agentId": reviewer_id,
-                        "error": failed_reason,
-                    })
+                    _emit(
+                        "team_step",
+                        {
+                            "stepId": step.id,
+                            "status": "failed",
+                            "agentId": reviewer_id,
+                            "error": failed_reason,
+                        },
+                    )
                     break
 
                 summary_lower = review_result.summary.lower()
@@ -210,11 +216,14 @@ def run_team(
 
         if failed_at is not None and not step_failed:
             # parallel step had a failure
-            _emit("team_step", {
-                "stepId": step.id,
-                "status": "failed",
-                "error": failed_reason,
-            })
+            _emit(
+                "team_step",
+                {
+                    "stepId": step.id,
+                    "status": "failed",
+                    "error": failed_reason,
+                },
+            )
         elif not step_failed and failed_at is None:
             _emit("team_step", {"stepId": step.id, "status": "done"})
 
@@ -223,13 +232,15 @@ def run_team(
     if failed_at:
         final_summary = f"Team run failed at {failed_at}: {failed_reason}"
     else:
-        summary_prompt = json.dumps({
-            "task": prompt,
-            "results": [
-                {"agentId": r.agent_id, "summary": r.summary, "status": r.status}
-                for r in results
-            ],
-        })
+        summary_prompt = json.dumps(
+            {
+                "task": prompt,
+                "results": [
+                    {"agentId": r.agent_id, "summary": r.summary, "status": r.status}
+                    for r in results
+                ],
+            }
+        )
         try:
             agent_logger.info("supervisor summary | model=%s", model_id or "auto")
             sup = model.generate(
@@ -266,11 +277,13 @@ def _run_subagent(
     started = time.perf_counter()
     emit("subagent_start", {"agentId": agent_id})
     system = bot_system_prompts.get(agent_id, _SUBAGENT_SYSTEM)
-    prompt = json.dumps({
-        "task": context.get("prompt", ""),
-        "context": {k: str(v)[:500] for k, v in context.items() if k != "prompt"},
-        "agentId": agent_id,
-    })
+    prompt = json.dumps(
+        {
+            "task": context.get("prompt", ""),
+            "context": {k: str(v)[:500] for k, v in context.items() if k != "prompt"},
+            "agentId": agent_id,
+        }
+    )
 
     last_exc: Exception | None = None
     for attempt in range(_MAX_RETRIES + 1):
@@ -281,7 +294,9 @@ def _run_subagent(
 
         agent_logger.info(
             "subagent_call | agent=%s model=%s attempt=%d",
-            agent_id, model_id or "auto", attempt,
+            agent_id,
+            model_id or "auto",
+            attempt,
         )
         try:
             result = model.generate(system=system, prompt=prompt, model_id=model_id)
@@ -293,7 +308,9 @@ def _run_subagent(
             runtime_ms = int((time.perf_counter() - started) * 1000)
             agent_logger.info(
                 "subagent_done | agent=%s status=%s runtime_ms=%d",
-                agent_id, status, runtime_ms,
+                agent_id,
+                status,
+                runtime_ms,
             )
             emit("subagent_done", {"agentId": agent_id, "status": status, "runtimeMs": runtime_ms})
             return (
@@ -314,7 +331,10 @@ def _run_subagent(
             last_exc = exc
             agent_logger.error(
                 "subagent_error | agent=%s model=%s attempt=%d error=%s",
-                agent_id, model_id or "auto", attempt, exc,
+                agent_id,
+                model_id or "auto",
+                attempt,
+                exc,
             )
             # Fail fast on 404 / model-not-found — no retry
             if _is_no_retry(exc):
@@ -326,7 +346,10 @@ def _run_subagent(
 
     runtime_ms = int((time.perf_counter() - started) * 1000)
     error_msg = str(last_exc) if last_exc else "Unknown error"
-    emit("subagent_done", {"agentId": agent_id, "status": "failed", "error": error_msg, "runtimeMs": runtime_ms})
+    emit(
+        "subagent_done",
+        {"agentId": agent_id, "status": "failed", "error": error_msg, "runtimeMs": runtime_ms},
+    )
     return (
         SubagentResult(
             agentId=agent_id,

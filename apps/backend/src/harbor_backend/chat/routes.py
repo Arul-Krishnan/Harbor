@@ -5,14 +5,12 @@ from typing import Any, cast
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import StreamingResponse
 
 from harbor_backend.auth import require_token
 from harbor_backend.catalog.loader import load_model_catalog
-from harbor_backend.chat.checkpoints import CheckpointStore, build_file_entry
+from harbor_backend.chat.checkpoints import CheckpointStore
 from harbor_backend.chat.context_meter import (
     build_context_breakdown,
-    compact_history,
     total_tokens,
     trim_tool_output,
 )
@@ -142,15 +140,17 @@ async def revert_chat(
 
 
 async def _save(request: Request, document: dict[str, Any]) -> None:
+    root_path = str(document.get("root") or "")
     await request.app.state.services.database.execute(
         """
-        INSERT INTO chat_sessions (id, document, created_at) VALUES (?, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET document = excluded.document
+        INSERT INTO chat_sessions (id, document, created_at, root_path) VALUES (?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET document = excluded.document, root_path = excluded.root_path
         """,
         (
             document["id"],
             json.dumps(document),
             to_iso(request.app.state.services.clock.now()),
+            root_path,
         ),
     )
 

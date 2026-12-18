@@ -32,9 +32,10 @@ async def autocomplete(
         model = build_model(*_resolve_provider(settings), settings.allow_remote)
         # Resolve autocomplete model: prefer qwen2.5-coder:1.5b if installed
         resolved_model_id = model_id
-        if not resolved_model_id and hasattr(model, 'base_url'):
-            from harbor_backend.providers.resolver import resolve_model
+        if not resolved_model_id and hasattr(model, "base_url"):
             from harbor_backend.models.local_engines import read_engines
+            from harbor_backend.providers.resolver import resolve_model
+
             engines = read_engines(settings.data_dir)
             base_url = engines.get("ollamaUrl") or "http://127.0.0.1:11434"
             try:

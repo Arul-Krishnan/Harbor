@@ -6,7 +6,8 @@ import time
 from typing import Any, Protocol, cast
 
 from harbor_backend.providers.guard import ProviderError, assert_loopback
-from harbor_backend.providers.http import HttpClientError, request_json, request_json_with_retry as _request_json_with_retry
+from harbor_backend.providers.http import HttpClientError, request_json
+from harbor_backend.providers.http import request_json_with_retry as _request_json_with_retry
 
 agent_logger = logging.getLogger("harbor.agent")
 
@@ -154,8 +155,13 @@ class OllamaEngine:
         request_json(
             "POST",
             f"{self.base_url}/api/generate",
-            {"model": tag, "prompt": "", "stream": False, "keep_alive": "10m",
-             "options": {"num_ctx": num_ctx}},
+            {
+                "model": tag,
+                "prompt": "",
+                "stream": False,
+                "keep_alive": "10m",
+                "options": {"num_ctx": num_ctx},
+            },
             _model_hint=tag,
         )
         self._resident = tag
@@ -177,7 +183,8 @@ class OllamaEngine:
         # Only invoke the full resolver when model_id is empty/auto/local
         # For any other name, trust ollama_tag (which appends :latest for bare names)
         if not model_id or model_id in ("auto", "local"):
-            from harbor_backend.providers.resolver import resolve_model, ModelNotInstalledError
+            from harbor_backend.providers.resolver import ModelNotInstalledError, resolve_model
+
             try:
                 resolved, notice = resolve_model("", "", self.base_url)
                 if notice:
@@ -187,13 +194,12 @@ class OllamaEngine:
                 raise HttpClientError(str(exc)) from exc
         return raw_tag
 
-    def generate(self, *, system: str, prompt: str, model_id: str,
-                  num_predict: int | None = None) -> GenerateResult:
+    def generate(
+        self, *, system: str, prompt: str, model_id: str, num_predict: int | None = None
+    ) -> GenerateResult:
         tag = self._resolve_tag(model_id)
         url = f"{self.base_url}/api/generate"
-        agent_logger.info(
-            "ollama generate | model=%s url=%s num_predict=%s", tag, url, num_predict
-        )
+        agent_logger.info("ollama generate | model=%s url=%s num_predict=%s", tag, url, num_predict)
         if self._resident and self._resident != tag:
             self.unload(self._resident)
         self._resident = tag
@@ -219,7 +225,9 @@ class OllamaEngine:
         try:
             # FIX 6: use httpx with separate connect/read timeouts and retry
             body = _request_json_with_retry(
-                "POST", url, req_body,
+                "POST",
+                url,
+                req_body,
                 connect_timeout=10.0,
                 read_timeout=600.0,
                 _model_hint=tag,
@@ -227,7 +235,10 @@ class OllamaEngine:
         except HttpClientError as exc:
             agent_logger.error(
                 "ollama generate FAILED | model=%s url=%s status=%s error=%s",
-                tag, url, exc.status, exc,
+                tag,
+                url,
+                exc.status,
+                exc,
             )
             raise
         elapsed_ms = int((time.perf_counter() - t0) * 1000)
@@ -240,7 +251,10 @@ class OllamaEngine:
             tag,
             body.get("prompt_eval_count", 0),
             body.get("eval_count", 0),
-            load_ms, prompt_ms, eval_ms, elapsed_ms,
+            load_ms,
+            prompt_ms,
+            eval_ms,
+            elapsed_ms,
         )
         return GenerateResult(
             text=strip_think(str(body.get("response", ""))),
@@ -269,8 +283,9 @@ class LlamaCppEngine:
     def unload(self, model_id: str) -> None:
         request_json("POST", f"{self.base_url}/unload", {"model": model_id})
 
-    def generate(self, *, system: str, prompt: str, model_id: str,
-                  num_predict: int | None = None) -> GenerateResult:
+    def generate(
+        self, *, system: str, prompt: str, model_id: str, num_predict: int | None = None
+    ) -> GenerateResult:
         body = request_json(
             "POST",
             f"{self.base_url}/completion",
@@ -310,7 +325,9 @@ class EngineSession:
         return {"engine": engine.engine, "modelId": model_id, "loadMs": str(self.last_load_ms)}
 
 
-def open_engine(kind: str, base_url: str, allow_remote: bool = False, num_ctx: int | None = None) -> Engine:
+def open_engine(
+    kind: str, base_url: str, allow_remote: bool = False, num_ctx: int | None = None
+) -> Engine:
     if kind == "ollama":
         return OllamaEngine(base_url, allow_remote, num_ctx)
     if kind == "llama.cpp":

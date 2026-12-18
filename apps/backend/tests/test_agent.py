@@ -36,6 +36,7 @@ from harbor_backend.orchestration.graph import FakeModel
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
+
 def _client(tmp_path: Path) -> TestClient:
     settings = Settings(data_dir=tmp_path, token="test-token", provider="fake")
     return TestClient(create_app(settings))
@@ -67,6 +68,7 @@ def _state(**kwargs: Any) -> AgentState:
 
 
 # ── Graph routing ─────────────────────────────────────────────────────────────
+
 
 def test_classify_quick_answer_skips_to_report() -> None:
     state = _state(is_task=False, mode="ask")
@@ -135,6 +137,7 @@ def test_verify_passes_goes_to_report() -> None:
 
 # ── Approval gates ────────────────────────────────────────────────────────────
 
+
 def test_needs_approval_delete_file() -> None:
     assert needs_approval("delete_file", {"path": "foo.py"}) is True
 
@@ -157,6 +160,7 @@ def test_needs_approval_read_file() -> None:
 
 # ── Loop detection ────────────────────────────────────────────────────────────
 
+
 def test_loop_detection_raises_after_max() -> None:
     counts: dict[str, int] = {}
     for _ in range(3):
@@ -174,6 +178,7 @@ def test_loop_detection_different_keys_ok() -> None:
 
 
 # ── Tool dispatch ─────────────────────────────────────────────────────────────
+
 
 def test_read_file_returns_content(tmp_path: Path) -> None:
     f = tmp_path / "hello.txt"
@@ -226,6 +231,7 @@ def test_dispatch_unknown_tool_raises(tmp_path: Path) -> None:
 
 # ── JSON schema validation and retry ─────────────────────────────────────────
 
+
 def test_fake_model_returns_parseable_json() -> None:
     model = FakeModel()
     result = model.generate(system="test", prompt=json.dumps({"mode": "ask"}), model_id="local")
@@ -235,9 +241,11 @@ def test_fake_model_returns_parseable_json() -> None:
 
 # ── Memory save/load ──────────────────────────────────────────────────────────
 
+
 @pytest.mark.asyncio
 async def test_memory_save_and_load(tmp_path: Path) -> None:
     from harbor_backend.db import Database
+
     db = Database(tmp_path / "harbor.db")
     await db.connect()
     store = MemoryStore(db)
@@ -251,6 +259,7 @@ async def test_memory_save_and_load(tmp_path: Path) -> None:
 @pytest.mark.asyncio
 async def test_memory_delete(tmp_path: Path) -> None:
     from harbor_backend.db import Database
+
     db = Database(tmp_path / "harbor.db")
     await db.connect()
     store = MemoryStore(db)
@@ -264,6 +273,7 @@ async def test_memory_delete(tmp_path: Path) -> None:
 
 
 # ── Integration: agent route with fake model ──────────────────────────────────
+
 
 def test_agent_memory_list_empty(tmp_path: Path) -> None:
     root = tmp_path / "repo"
@@ -326,8 +336,10 @@ def test_agent_stop_unknown_run(tmp_path: Path) -> None:
 
 # ── Per-node error handling and structured errors (regression) ────────────────
 
+
 def test_classify_error_ollama_unavailable() -> None:
     from harbor_backend.agent.errors import classify_error
+
     exc = ConnectionRefusedError("connection refused")
     info = classify_error(exc)
     assert info["type"] == "ollama_unavailable"
@@ -336,6 +348,7 @@ def test_classify_error_ollama_unavailable() -> None:
 
 def test_classify_error_timeout() -> None:
     from harbor_backend.agent.errors import classify_error
+
     exc = TimeoutError("read timeout")
     info = classify_error(exc)
     assert info["type"] == "timeout"
@@ -344,6 +357,7 @@ def test_classify_error_timeout() -> None:
 
 def test_classify_error_model_not_pulled() -> None:
     from harbor_backend.agent.errors import classify_error
+
     exc = RuntimeError("model 'qwen2.5:7b' not found, pull it first")
     info = classify_error(exc)
     assert info["type"] == "model_not_pulled"
@@ -352,6 +366,7 @@ def test_classify_error_model_not_pulled() -> None:
 
 def test_classify_error_vram_oom() -> None:
     from harbor_backend.agent.errors import classify_error
+
     exc = RuntimeError("CUDA out of memory")
     info = classify_error(exc)
     assert info["type"] == "vram_oom"
@@ -359,6 +374,7 @@ def test_classify_error_vram_oom() -> None:
 
 def test_classify_error_generic() -> None:
     from harbor_backend.agent.errors import classify_error
+
     exc = ValueError("something unexpected")
     info = classify_error(exc)
     assert "type" in info
@@ -368,6 +384,7 @@ def test_classify_error_generic() -> None:
 
 def test_make_stage_error_event_structure() -> None:
     from harbor_backend.agent.errors import make_stage_error_event
+
     exc = TimeoutError("timed out")
     event = make_stage_error_event("gather", exc)
     assert event["stage"] == "gather"
@@ -378,13 +395,14 @@ def test_make_stage_error_event_structure() -> None:
 
 def test_log_stage_error_writes_log(tmp_path: Path) -> None:
     os.environ["APPDATA"] = str(tmp_path)
-    from harbor_backend.agent import errors as _errors_mod
     # Reset cached logger so it picks up the new APPDATA
     import logging
+
     logger = logging.getLogger("harbor.agent")
     for h in list(logger.handlers):
         logger.removeHandler(h)
     from harbor_backend.agent.errors import log_stage_error
+
     log_stage_error("classify", RuntimeError("boom"), "run-123")
     log_path = tmp_path / "Harbor" / "logs" / "agent.log"
     assert log_path.exists()
@@ -399,11 +417,14 @@ def test_classify_node_recovers_from_model_error(tmp_path: Path) -> None:
 
     class BrokenModel:
         engine = "fake"
-        def generate(self, *, system: str, prompt: str, model_id: str,
-                     num_predict: int | None = None) -> GenerateResult:
+
+        def generate(
+            self, *, system: str, prompt: str, model_id: str, num_predict: int | None = None
+        ) -> GenerateResult:
             raise TimeoutError("simulated timeout")
 
     events: list[tuple[str, dict]] = []
+
     def emit(event: str, data: dict) -> None:  # type: ignore[type-arg]
         events.append((event, data))
 
@@ -425,11 +446,14 @@ def test_gather_node_recovers_from_model_error(tmp_path: Path) -> None:
 
     class BrokenModel:
         engine = "fake"
-        def generate(self, *, system: str, prompt: str, model_id: str,
-                     num_predict: int | None = None) -> GenerateResult:
+
+        def generate(
+            self, *, system: str, prompt: str, model_id: str, num_predict: int | None = None
+        ) -> GenerateResult:
             raise ConnectionRefusedError("connection refused")
 
     events: list[tuple[str, dict]] = []
+
     def emit(event: str, data: dict) -> None:  # type: ignore[type-arg]
         events.append((event, data))
 
@@ -447,11 +471,14 @@ def test_plan_node_recovers_from_model_error(tmp_path: Path) -> None:
 
     class BrokenModel:
         engine = "fake"
-        def generate(self, *, system: str, prompt: str, model_id: str,
-                     num_predict: int | None = None) -> GenerateResult:
+
+        def generate(
+            self, *, system: str, prompt: str, model_id: str, num_predict: int | None = None
+        ) -> GenerateResult:
             raise RuntimeError("model not found")
 
     events: list[tuple[str, dict]] = []
+
     def emit(event: str, data: dict) -> None:  # type: ignore[type-arg]
         events.append((event, data))
 
@@ -467,20 +494,34 @@ def test_act_node_model_error_routes_to_verify(tmp_path: Path) -> None:
 
     class BrokenModel:
         engine = "fake"
-        def generate(self, *, system: str, prompt: str, model_id: str,
-                     num_predict: int | None = None) -> GenerateResult:
+
+        def generate(
+            self, *, system: str, prompt: str, model_id: str, num_predict: int | None = None
+        ) -> GenerateResult:
             raise TimeoutError("timeout")
 
     events: list[tuple[str, dict]] = []
+
     def emit(event: str, data: dict) -> None:  # type: ignore[type-arg]
         events.append((event, data))
 
     node = _act_node(BrokenModel(), emit)  # type: ignore[arg-type]
-    plan = [{"id": "1", "text": "do something", "status": "pending",
-             "type": "", "path": "", "command": "", "cwd": "",
-             "purpose": "", "depends_on": []}]
-    result = node(_state(root=str(tmp_path), plan=plan, step_index=0,
-                         context_chunks=[], rules="", goal="g"))
+    plan = [
+        {
+            "id": "1",
+            "text": "do something",
+            "status": "pending",
+            "type": "",
+            "path": "",
+            "command": "",
+            "cwd": "",
+            "purpose": "",
+            "depends_on": [],
+        }
+    ]
+    result = node(
+        _state(root=str(tmp_path), plan=plan, step_index=0, context_chunks=[], rules="", goal="g")
+    )
     # FIX 3: act node advances step_index on error so independent steps can continue
     assert result.get("stage") in {"act", "verify"}
     assert any(e == "stage_error" for e, _ in events)
@@ -493,23 +534,38 @@ def test_tool_error_does_not_crash_run(tmp_path: Path) -> None:
 
     class ToolCallModel:
         engine = "fake"
-        def generate(self, *, system: str, prompt: str, model_id: str,
-                     num_predict: int | None = None) -> GenerateResult:
+
+        def generate(
+            self, *, system: str, prompt: str, model_id: str, num_predict: int | None = None
+        ) -> GenerateResult:
             return GenerateResult(
                 text=json.dumps({"tool": "read_file", "args": {"path": "nonexistent.txt"}}),
-                prompt_tokens=1, completion_tokens=1,
+                prompt_tokens=1,
+                completion_tokens=1,
             )
 
     events: list[tuple[str, dict]] = []
+
     def emit(event: str, data: dict) -> None:  # type: ignore[type-arg]
         events.append((event, data))
 
     node = _act_node(ToolCallModel(), emit)
-    plan = [{"id": "1", "text": "read a file", "status": "pending",
-             "type": "", "path": "", "command": "", "cwd": "",
-             "purpose": "", "depends_on": []}]
-    result = node(_state(root=str(tmp_path), plan=plan, step_index=0,
-                         context_chunks=[], rules="", goal="g"))
+    plan = [
+        {
+            "id": "1",
+            "text": "read a file",
+            "status": "pending",
+            "type": "",
+            "path": "",
+            "command": "",
+            "cwd": "",
+            "purpose": "",
+            "depends_on": [],
+        }
+    ]
+    result = node(
+        _state(root=str(tmp_path), plan=plan, step_index=0, context_chunks=[], rules="", goal="g")
+    )
     assert result.get("stage") in {"act", "verify"}
     assert any(e == "tool_call" for e, _ in events)
     assert result["plan"][0]["status"] == "failed"
@@ -523,8 +579,10 @@ def test_json_retry_on_empty_parse() -> None:
 
     class RetryModel:
         engine = "fake"
-        def generate(self, *, system: str, prompt: str, model_id: str,
-                     num_predict: int | None = None) -> GenerateResult:
+
+        def generate(
+            self, *, system: str, prompt: str, model_id: str, num_predict: int | None = None
+        ) -> GenerateResult:
             nonlocal call_count
             call_count += 1
             if call_count == 1:
@@ -542,8 +600,10 @@ def test_json_retry_falls_back_to_empty_dict() -> None:
 
     class AlwaysBadModel:
         engine = "fake"
-        def generate(self, *, system: str, prompt: str, model_id: str,
-                     num_predict: int | None = None) -> GenerateResult:
+
+        def generate(
+            self, *, system: str, prompt: str, model_id: str, num_predict: int | None = None
+        ) -> GenerateResult:
             return GenerateResult(text="not json", prompt_tokens=1, completion_tokens=1)
 
     parsed, pt, ct = _gen(AlwaysBadModel(), "system", "prompt", "")
@@ -554,6 +614,7 @@ def test_json_retry_falls_back_to_empty_dict() -> None:
 
 def test_stage_error_event_has_required_fields() -> None:
     from harbor_backend.agent.errors import make_stage_error_event
+
     for exc_type, exc in [
         (ConnectionRefusedError, ConnectionRefusedError("refused")),
         (TimeoutError, TimeoutError("timeout")),
@@ -570,8 +631,11 @@ def test_stage_error_event_has_required_fields() -> None:
 
 def test_sse_helper_produces_valid_format() -> None:
     from harbor_backend.agent.routes import _sse
-    result = _sse("stage_error", {"stage": "gather", "errorType": "timeout",
-                                   "message": "timed out", "fix": "retry"})
+
+    result = _sse(
+        "stage_error",
+        {"stage": "gather", "errorType": "timeout", "message": "timed out", "fix": "retry"},
+    )
     assert result.startswith("event: stage_error\n")
     assert "data: " in result
     assert result.endswith("\n\n")

@@ -11,6 +11,71 @@ import { editorModelUri } from "./monaco-workers";
 import { bindMonaco, ensureMonaco, monacoEditor, monacoTheme } from "./monaco-env";
 import { InlineEditWidget } from "./InlineEditWidget";
 
+// ── AI diff bar ───────────────────────────────────────────────────────────────
+
+function AiDiffBar({ turnId, filePath }: { turnId: string; filePath: string }) {
+  const [busy, setBusy] = useState(false);
+
+  async function act(action: "accept" | "revert" | "redo"): Promise<void> {
+    setBusy(true);
+    try {
+      const endpoint = action === "accept"
+        ? `/api/v1/checkpoints/${turnId}/files/${filePath}/accept`
+        : action === "revert"
+        ? `/api/v1/checkpoints/${turnId}/files/${filePath}/revert`
+        : `/api/v1/checkpoints/${turnId}/files/${filePath}/redo`;
+      await getDesktop().backendRequest({ method: "POST", path: endpoint, body: {} });
+      // Reload the file in the editor
+      const session = useWorkspaceStore.getState().session;
+      if (session) await useEditorStore.getState().openFile(session.rootId, filePath);
+    } catch { /* ignore */ } finally { setBusy(false); }
+  }
+
+  return (
+    <div className="flex items-center gap-1 border-b border-line bg-canvas/80 px-2 py-1 text-[10px]">
+      <span className="text-faint mr-1">AI changes:</span>
+      <button
+        type="button"
+        disabled={busy}
+        className="rounded bg-green-600/20 px-2 py-0.5 text-green-700 hover:bg-green-600/30 disabled:opacity-40"
+        onClick={() => void act("accept")}
+      >
+        Keep All
+      </button>
+      <button
+        type="button"
+        disabled={busy}
+        className="rounded border border-line px-2 py-0.5 text-faint hover:text-ink disabled:opacity-40"
+        onClick={() => void act("revert")}
+      >
+        Undo All
+      </button>
+      <button
+        type="button"
+        disabled={busy}
+        className="rounded border border-line px-2 py-0.5 text-faint hover:text-ink disabled:opacity-40"
+        onClick={() => void act("redo")}
+      >
+        Redo
+      </button>
+    </div>
+  );
+}
+
+// Find the most recent pending AI turn that touched the active file
+function useAiTurnForFile(filePath: string | null | undefined): { turnId: string; original: string; updated: string } | null {
+  const sessions = useChatStore((state) => state.sessions);
+  if (!filePath) return null;
+  for (const session of [...sessions].reverse()) {
+    for (const msg of [...session.messages].reverse()) {
+      if (!msg.turnId) continue;
+      const cf = msg.changedFiles?.find((f) => f.path === filePath && f.status === "pending");
+      if (cf) return { turnId: msg.turnId, original: "", updated: "" };
+    }
+  }
+  return null;
+}
+
 export function EditorView() {
   const session = useWorkspaceStore((state) => state.session);
   const tabs = useEditorStore((state) => state.tabs);
@@ -32,6 +97,7 @@ export function EditorView() {
   const secondary = useEditorStore((state) => state.secondary);
   const pinned = useEditorStore((state) => state.pinned);
   const preview = useEditorStore((state) => state.preview);
+  const aiTurn = useAiTurnForFile(active);
 
   // Handle external file deletions and renames
   useEffect(() => {
@@ -323,6 +389,9 @@ export function EditorView() {
         </p>
       ) : null}
       {editorFault ? <p className="px-3 py-2 text-xs text-danger" data-testid="editor-fault">{editorFault}</p> : null}
+      {aiTurn && active && (
+        <AiDiffBar turnId={aiTurn.turnId} filePath={active ?? ""} />
+      )}
       {inlineEditOpen ? (
         <InlineEditWidget onClose={() => setInlineEditOpen(false)} />
       ) : null}

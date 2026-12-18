@@ -1,5 +1,6 @@
 import os
 import stat
+import sys
 from pathlib import Path
 
 from harbor_backend.auth import ensure_token
@@ -14,6 +15,7 @@ def test_token_file_is_private_even_with_a_permissive_umask(tmp_path: Path) -> N
     finally:
         os.umask(previous)
     path = tmp_path / "auth.token"
-    mode = stat.S_IMODE(path.stat().st_mode)
-    assert mode == 0o600
     assert path.read_text(encoding="utf-8") == "local-test-token"
+    if sys.platform != "win32":
+        mode = stat.S_IMODE(path.stat().st_mode)
+        assert mode == 0o600

@@ -25,8 +25,8 @@ from harbor_backend.providers.engines import (
 )
 from harbor_backend.providers.json_text import parse_model_json
 
-
 # ── 1. num_ctx is sent on every Ollama call ───────────────────────────────────
+
 
 def test_num_ctx_sent_on_generate() -> None:
     seen: dict[str, object] = {}
@@ -67,7 +67,9 @@ def test_num_ctx_auto_detected_from_show() -> None:
             if self.path == "/api/show":
                 raw = json.dumps({"model_info": {"llama.context_length": 32768}}).encode()
             else:
-                raw = json.dumps({"response": "{}", "prompt_eval_count": 1, "eval_count": 1}).encode()
+                raw = json.dumps(
+                    {"response": "{}", "prompt_eval_count": 1, "eval_count": 1}
+                ).encode()
             self.send_response(200)
             self.send_header("Content-Length", str(len(raw)))
             self.end_headers()
@@ -100,11 +102,13 @@ def test_context_info_returns_warn_when_over_vram() -> None:
         def do_POST(self) -> None:
             length = int(self.headers.get("Content-Length", "0"))
             self.rfile.read(length)
-            raw = json.dumps({
-                "model_info": {"llama.context_length": 131072},
-                # 14B model at Q4 ~ 7 GB, leaving only ~1 GB for KV cache
-                "details": {"parameter_size": "14B"},
-            }).encode()
+            raw = json.dumps(
+                {
+                    "model_info": {"llama.context_length": 131072},
+                    # 14B model at Q4 ~ 7 GB, leaving only ~1 GB for KV cache
+                    "details": {"parameter_size": "14B"},
+                }
+            ).encode()
             self.send_response(200)
             self.send_header("Content-Length", str(len(raw)))
             self.end_headers()
@@ -128,6 +132,7 @@ def test_context_info_returns_warn_when_over_vram() -> None:
 
 
 # ── 2. Token budgeting, compaction, and tool-output trimming ──────────────────
+
 
 def test_estimate_tokens_basic() -> None:
     assert estimate_tokens("hello world") == max(1, len("hello world") // 4)
@@ -167,8 +172,10 @@ def test_compact_history_no_op_when_small() -> None:
 
     class FakeModel:
         engine = "fake"
+
         def generate(self, *, system: str, prompt: str, model_id: str):  # type: ignore[override]
             from harbor_backend.providers.engines import GenerateResult
+
             return GenerateResult(text="summary", prompt_tokens=1, completion_tokens=1)
 
     result, compacted = compact_history(history, FakeModel(), "m", budget_tokens=10000)
@@ -182,8 +189,10 @@ def test_compact_history_triggers_when_large() -> None:
 
     class FakeModel:
         engine = "fake"
+
         def generate(self, *, system: str, prompt: str, model_id: str):  # type: ignore[override]
             from harbor_backend.providers.engines import GenerateResult
+
             return GenerateResult(text="summary text", prompt_tokens=1, completion_tokens=1)
 
     result, compacted = compact_history(history, FakeModel(), "m", budget_tokens=100)
@@ -192,6 +201,7 @@ def test_compact_history_triggers_when_large() -> None:
 
 
 # ── 3. JSON tool-call parsing and stream parsing ──────────────────────────────
+
 
 def test_parse_model_json_plain_object() -> None:
     result = parse_model_json('{"answer": "hello"}')
@@ -222,9 +232,11 @@ def test_parse_model_json_array_returns_empty_dict() -> None:
 
 # ── 4. Recent-projects normalization (path dedup) ─────────────────────────────
 
+
 def _norm(path: str) -> str:
     """Normalize a Windows path the same way the backend does (via realpath)."""
     import os
+
     return os.path.normcase(os.path.normpath(path))
 
 
@@ -240,6 +252,7 @@ def test_path_normalization_deduplicates() -> None:
 
 def test_path_normalization_case_insensitive_on_windows() -> None:
     import sys
+
     if sys.platform != "win32":
         pytest.skip("Windows-only test")
     p1 = _norm("C:\\Users\\Test\\Project")
@@ -249,8 +262,10 @@ def test_path_normalization_case_insensitive_on_windows() -> None:
 
 # ── 5. Context settings DB round-trip ────────────────────────────────────────
 
+
 def test_context_settings_crud(tmp_path: Path) -> None:
     from fastapi.testclient import TestClient
+
     from harbor_backend.app import create_app
     from harbor_backend.config import Settings
 

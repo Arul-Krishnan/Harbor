@@ -27,6 +27,7 @@ def _err(status: int, code: str, message: str) -> HTTPException:
 
 # ── Import (must be registered BEFORE /{bot_id} to avoid route shadowing) ────
 
+
 @router.post("/bots/import")
 async def import_bot(
     payload: dict[str, Any],
@@ -45,6 +46,7 @@ async def import_bot(
 
 
 # ── List ──────────────────────────────────────────────────────────────────────
+
 
 @router.get("/bots")
 async def list_bots(
@@ -79,6 +81,7 @@ async def list_bots(
 
 # ── Get ───────────────────────────────────────────────────────────────────────
 
+
 @router.get("/bots/{bot_id}")
 async def get_bot(
     bot_id: str,
@@ -92,6 +95,7 @@ async def get_bot(
 
 
 # ── Upsert ────────────────────────────────────────────────────────────────────
+
 
 @router.put("/bots/{bot_id}")
 async def upsert_bot(
@@ -121,6 +125,7 @@ async def upsert_bot(
 
 # ── Delete ────────────────────────────────────────────────────────────────────
 
+
 @router.delete("/bots/{bot_id}")
 async def delete_bot(
     bot_id: str,
@@ -141,6 +146,7 @@ async def delete_bot(
 
 # ── Duplicate ─────────────────────────────────────────────────────────────────
 
+
 @router.post("/bots/{bot_id}/duplicate")
 async def duplicate_bot(
     bot_id: str,
@@ -160,6 +166,7 @@ async def duplicate_bot(
 
 # ── Export ────────────────────────────────────────────────────────────────────
 
+
 @router.get("/bots/{bot_id}/export")
 async def export_bot(
     bot_id: str,
@@ -174,6 +181,7 @@ async def export_bot(
     if fmt == "yaml":
         try:
             import yaml  # type: ignore[import-untyped]
+
             body = yaml.dump(data, allow_unicode=True, sort_keys=False)
             media = "application/yaml"
         except ImportError:
@@ -186,6 +194,7 @@ async def export_bot(
 
 
 # ── Test panel ────────────────────────────────────────────────────────────────
+
 
 @router.post("/bots/{bot_id}/test")
 async def test_bot(
@@ -217,6 +226,7 @@ async def test_bot(
     try:
         result = model.generate(system=system, prompt=prompt, model_id=model_id)
         from harbor_backend.providers.json_text import parse_model_json
+
         parsed = parse_model_json(result.text) or {}
         tool_calls: list[dict[str, Any]] = []
         if "tool" in parsed:
@@ -237,8 +247,7 @@ async def test_bot(
 def _expand_variables(template: str, root: str, selection: str) -> str:
     project = Path(root).name if root else "project"
     return (
-        template
-        .replace("{{project}}", project)
+        template.replace("{{project}}", project)
         .replace("{{selection}}", selection[:500])
         .replace("{{rules}}", "")
     )

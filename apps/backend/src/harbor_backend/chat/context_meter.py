@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from typing import Any
 
 # Rough estimate: 1 token ≈ 4 chars for English/code.
@@ -71,9 +70,7 @@ def compact_history(
     if not to_summarise:
         return history, False
 
-    combined = "\n".join(
-        f"{m.get('role','?')}: {m.get('content','')}" for m in to_summarise
-    )
+    combined = "\n".join(f"{m.get('role', '?')}: {m.get('content', '')}" for m in to_summarise)
     try:
         result = model.generate(
             system="Summarise the following conversation in 3-5 sentences. Be concise.",

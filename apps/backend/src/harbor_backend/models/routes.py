@@ -55,8 +55,8 @@ async def model_context_info(
     _: None = Depends(require_token),
 ) -> dict[str, Any]:
     """Return context-window metadata for a given Ollama tag."""
-    from harbor_backend.providers.engines import context_info, ollama_tag
     from harbor_backend.models.local_engines import read_engines
+    from harbor_backend.providers.engines import context_info, ollama_tag
 
     engines = read_engines(request.app.state.services.settings.data_dir)
     base_url = engines.get("ollamaUrl") or "http://127.0.0.1:11434"

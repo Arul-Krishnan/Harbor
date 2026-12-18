@@ -113,6 +113,8 @@ function makeId(): string {
 let activeAbort: AbortController | null = null;
 // Active agent run id for stop
 let activeAgentRunId: string | null = null;
+// Resume callbacks keyed by assistantMsgId — called by approval/clarify buttons
+const _resumeCallbacks = new Map<string, (value: unknown) => void>();
 
 // ─── Composer ────────────────────────────────────────────────────────────────
 
@@ -584,46 +586,29 @@ function MessageBubble({
         <AgentRunView
           run={message.agentRun}
           onClarifyAnswer={(answer) => {
-            // FIX 2: use run.runId from the AgentRun object — never the module-level variable
-            // which is null after the SSE stream ends (waiting_approval state)
+            const resume = _resumeCallbacks.get(message.id);
+            if (resume) { void resume(answer); return; }
+            // Fallback: POST only (stream already ended)
             const rid = message.agentRun?.runId;
-            if (rid) {
-              void getDesktop().backendRequest({
-                method: "POST",
-                path: `/api/v1/agent/${rid}/resume`,
-                body: { value: answer },
-              });
-            }
+            if (rid) void getDesktop().backendRequest({ method: "POST", path: `/api/v1/agent/${rid}/resume`, body: { value: answer } });
           }}
           onApprove={() => {
+            const resume = _resumeCallbacks.get(message.id);
+            if (resume) { void resume(true); return; }
             const rid = message.agentRun?.runId;
-            if (rid) {
-              void getDesktop().backendRequest({
-                method: "POST",
-                path: `/api/v1/agent/${rid}/resume`,
-                body: { value: true },
-              });
-            }
+            if (rid) void getDesktop().backendRequest({ method: "POST", path: `/api/v1/agent/${rid}/resume`, body: { value: true } });
           }}
           onApproveAlways={() => {
+            const resume = _resumeCallbacks.get(message.id);
+            if (resume) { void resume({ allow: true, allowAlways: true }); return; }
             const rid = message.agentRun?.runId;
-            if (rid) {
-              void getDesktop().backendRequest({
-                method: "POST",
-                path: `/api/v1/agent/${rid}/resume`,
-                body: { value: { allow: true, allowAlways: true } },
-              });
-            }
+            if (rid) void getDesktop().backendRequest({ method: "POST", path: `/api/v1/agent/${rid}/resume`, body: { value: { allow: true, allowAlways: true } } });
           }}
           onDeny={() => {
+            const resume = _resumeCallbacks.get(message.id);
+            if (resume) { void resume(false); return; }
             const rid = message.agentRun?.runId;
-            if (rid) {
-              void getDesktop().backendRequest({
-                method: "POST",
-                path: `/api/v1/agent/${rid}/resume`,
-                body: { value: false },
-              });
-            }
+            if (rid) void getDesktop().backendRequest({ method: "POST", path: `/api/v1/agent/${rid}/resume`, body: { value: false } });
           }}
           onReview={() => {
             const s = useWorkspaceStore.getState().session;
@@ -997,17 +982,23 @@ export function ChatPanel() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [sending, setSending] = useState(false);
 
+  // Filter sessions to current project
+  const currentRootPath = session?.rootPath ?? "";
+  const projectSessions = currentRootPath
+    ? store.sessions.filter((s) => !s.rootPath || s.rootPath === currentRootPath)
+    : store.sessions;
+
   // Ctrl+L: new chat
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "l") {
         e.preventDefault();
-        store.newSession();
+        store.newSession(currentRootPath);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [store]);
+  }, [store, currentRootPath]);
 
   function handleStop(): void {
     // FIX 3: abort the SSE fetch AND POST to backend /stop so the graph thread terminates
@@ -1058,18 +1049,18 @@ export function ChatPanel() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [activeSession?.messages.length]);
 
-  // Ensure there's always at least one session
+  // Ensure there's always at least one session for the current project
   useEffect(() => {
-    if (store.sessions.length === 0) {
-      useChatStore.getState().newSession();
+    if (projectSessions.length === 0 && session) {
+      useChatStore.getState().newSession(currentRootPath);
     }
-  }, [store.sessions.length]);
+  }, [projectSessions.length, session, currentRootPath]);
 
   async function handleSend(prompt: string, mode: ChatMode, modelId: string, botId?: string): Promise<void> {
     if (!session) return;
     let sessionId = store.activeSessionId;
     if (!sessionId) {
-      sessionId = store.newSession();
+      sessionId = store.newSession(session.rootPath);
     }
 
     // Resolve bot: inject system prompt as a prefix if a bot is active
@@ -1172,7 +1163,8 @@ export function ChatPanel() {
           store.updateMessage(sessionId, assistantMsgId, { agentRun: { ...currentRun } });
         };
 
-        const connectSSE = async (): Promise<void> => {
+        // connectSSE: pass resumeValue to POST /resume instead of /run
+        const connectSSE = async (resumeValue?: unknown): Promise<void> => {
           const headers: Record<string, string> = {
             "Content-Type": "application/json",
             "Authorization": `Bearer ${token}`,
@@ -1181,12 +1173,20 @@ export function ChatPanel() {
           };
           if (lastEventId) headers["Last-Event-ID"] = lastEventId;
 
+          const isResume = resumeValue !== undefined && runId;
+          const url = isResume
+            ? runtime.backendUrl + `/api/v1/agent/${runId}/resume`
+            : runtime.backendUrl + "/api/v1/agent/run";
+          const body = isResume
+            ? JSON.stringify({ value: resumeValue })
+            : JSON.stringify({ root: session.rootPath, mode, prompt: effectivePrompt, modelId: effectiveModelId || undefined });
+
           const resp = token ? await fetch(
-            runtime.backendUrl + "/api/v1/agent/run",
+            url,
             {
               method: "POST",
               headers,
-              body: JSON.stringify({ root: session.rootPath, mode, prompt: effectivePrompt, modelId: effectiveModelId || undefined }),
+              body,
               signal: abort.signal,
             },
           ).catch(() => null) : null;
@@ -1331,12 +1331,21 @@ export function ChatPanel() {
               await new Promise((r) => setTimeout(r, backoff));
               if (!abort.signal.aborted) await connectSSE();
             } else {
-              flush({ error: "Connection lost. Click Retry to resume.", stage: "done" });
+              flush({ error: "Connection lost. Click Retry to resume.", stage: "done" as AgentRun["stage"] });
             }
           }
         };
 
+        // Register resume callback so approval/clarify buttons can reconnect the stream
+        _resumeCallbacks.set(assistantMsgId, async (value: unknown) => {
+          if (abort.signal.aborted) return;
+          reconnectAttempts = 0;
+          flush({ approvalRequest: null, error: null });
+          await connectSSE(value);
+        });
+
         await connectSSE();
+        _resumeCallbacks.delete(assistantMsgId);
         return;
       }
 
@@ -1499,10 +1508,10 @@ export function ChatPanel() {
     <div data-testid="chat-panel" className="flex h-full min-h-0 flex-col bg-sidebar">
       {/* Session tabs */}
       <SessionTabs
-        sessions={store.sessions}
+        sessions={projectSessions}
         activeId={store.activeSessionId}
         onSelect={store.setActiveSession}
-        onNew={() => store.newSession()}
+        onNew={() => store.newSession(currentRootPath)}
         onDelete={store.deleteSession}
         onRename={store.renameSession}
       />

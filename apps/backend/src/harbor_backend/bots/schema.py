@@ -19,7 +19,7 @@ class BotFallbackChain(BaseModel):
 class BotApprovalPolicy(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
-    autonomy: str = "ask"          # ask | agent | plan-only
+    autonomy: str = "ask"  # ask | agent | plan-only
     max_steps: int = Field(default=20, alias="maxSteps", ge=1, le=200)
     max_cost_usd: float = Field(default=1.0, alias="maxCostUsd", ge=0)
     max_time_seconds: int = Field(default=300, alias="maxTimeSeconds", ge=1)
@@ -60,6 +60,6 @@ class BotDefinition(BaseModel):
 
     # Metadata
     builtin: bool = False
-    scope: str = "global"          # global | project
+    scope: str = "global"  # global | project
     tags: list[str] = Field(default_factory=list)
     extra: dict[str, Any] = Field(default_factory=dict)

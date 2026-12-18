@@ -12,12 +12,11 @@ from __future__ import annotations
 
 import difflib
 import json
-import re
 from pathlib import Path
 from typing import Any
 
-
 # ── Diff helpers ──────────────────────────────────────────────────────────────
+
 
 def _normalise(text: str) -> str:
     """Strip CRLF so line counts are accurate on Windows."""
@@ -41,12 +40,11 @@ def diff_line_counts(original: str, updated: str) -> tuple[int, int]:
 def unified_diff(original: str, updated: str, path: str) -> str:
     a = _normalise(original).splitlines(keepends=True)
     b = _normalise(updated).splitlines(keepends=True)
-    return "".join(
-        difflib.unified_diff(a, b, fromfile=f"a/{path}", tofile=f"b/{path}")
-    )
+    return "".join(difflib.unified_diff(a, b, fromfile=f"a/{path}", tofile=f"b/{path}"))
 
 
 # ── Checkpoint persistence ────────────────────────────────────────────────────
+
 
 class CheckpointStore:
     """Stores AI-turn checkpoints in SQLite via the shared Database object."""
@@ -62,9 +60,7 @@ class CheckpointStore:
         timestamp: str,
     ) -> None:
         """Persist a checkpoint for one AI turn (list of {path, original, updated, status})."""
-        doc = json.dumps(
-            {"turnId": turn_id, "root": root, "files": files, "createdAt": timestamp}
-        )
+        doc = json.dumps({"turnId": turn_id, "root": root, "files": files, "createdAt": timestamp})
         await self._db.execute(
             """
             INSERT INTO ai_checkpoints (turn_id, root, document, created_at)
@@ -131,11 +127,14 @@ class CheckpointStore:
 
 # ── File operations ───────────────────────────────────────────────────────────
 
+
 def restore_file(root_path: Path, relative: str, original: str) -> None:
-    """Write original content back, re-creating the file if it was deleted."""
+    """Write original content back, re-creating the file if it was deleted.
+    Preserves CRLF/LF exactly as stored in the checkpoint."""
     target = root_path / relative
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(original, encoding="utf-8")
+    # Write as bytes to avoid platform line-ending translation
+    target.write_bytes(original.encode("utf-8"))
 
 
 def remove_file(root_path: Path, relative: str) -> None:

@@ -12,6 +12,19 @@ function fixture(): { root: string; history: HistoryStore } {
   return { root, history: new HistoryStore(data) };
 }
 
+/** On Windows without Developer Mode, symlinkSync throws EPERM. */
+function canSymlink(): boolean {
+  if (process.platform !== "win32") return true;
+  try {
+    const tmp = mkdtempSync(path.join(tmpdir(), "harbor-symtest-"));
+    symlinkSync(tmp, path.join(tmp, "self"), "dir");
+    return true;
+  } catch {
+    return false;
+  }
+}
+const SYMLINK_OK = canSymlink();
+
 test("keeps Windows line endings and accepts a backslash path", async () => {
   const { root, history } = fixture();
   writeFileSync(path.join(root, "note.txt"), "one\r\ntwo\r\n");
@@ -36,6 +49,7 @@ test("refuses to delete or rename without confirmation and refuses a symlink esc
   const { root, history } = fixture();
   writeFileSync(path.join(root, "keep.txt"), "stay");
   await expect(deleteEntry(root, "keep.txt", false, history)).rejects.toBeInstanceOf(PathRejected);
+  if (!SYMLINK_OK) return; // skip symlink part on Windows without Developer Mode
   const outside = mkdtempSync(path.join(tmpdir(), "harbor-out-"));
   writeFileSync(path.join(outside, "secret.txt"), "nope");
   symlinkSync(path.join(outside, "secret.txt"), path.join(root, "leak"));

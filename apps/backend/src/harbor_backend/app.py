@@ -16,6 +16,7 @@ from harbor_backend.agent.routes import router as agent_router
 from harbor_backend.agents.background import router as background_agent_router
 from harbor_backend.api import router
 from harbor_backend.auth import ensure_token
+from harbor_backend.bots.routes import router as bots_router
 from harbor_backend.broker import EventBroker
 from harbor_backend.catalog.routes import router as catalog_router
 from harbor_backend.chat.autocomplete import router as autocomplete_router
@@ -30,6 +31,7 @@ from harbor_backend.errors import HarborError
 from harbor_backend.filesystem import DirectoryResolver
 from harbor_backend.indexing.routes import router as index_router
 from harbor_backend.logging_config import configure_logging
+from harbor_backend.mcp.routes import router as mcp_router
 from harbor_backend.models.downloads import DownloadManager
 from harbor_backend.models.routes import router as model_router
 from harbor_backend.orchestration.routes import router as workflow_router
@@ -42,11 +44,9 @@ from harbor_backend.reviews.routes import router as review_router
 from harbor_backend.safety.routes import router as safety_router
 from harbor_backend.scanners.routes import router as scanner_router
 from harbor_backend.studio.routes import router as studio_router
-from harbor_backend.testing.routes import router as test_router
-from harbor_backend.bots.routes import router as bots_router
-from harbor_backend.workflows.routes import router as loop_router
 from harbor_backend.supervisor.routes import router as supervisor_router
-from harbor_backend.mcp.routes import router as mcp_router
+from harbor_backend.testing.routes import router as test_router
+from harbor_backend.workflows.routes import router as loop_router
 
 logger = logging.getLogger(__name__)
 

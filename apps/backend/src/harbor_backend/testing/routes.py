@@ -20,7 +20,7 @@ router = APIRouter()
 
 _GENERATE_TESTS_SYSTEM = (
     "You are a test engineer. Given source code, generate thorough unit tests. "
-    "Reply with one JSON object: {\"tests\": \"<full test file content>\", \"filename\": \"<suggested filename>\"}. "
+    'Reply with one JSON object: {"tests": "<full test file content>", "filename": "<suggested filename>"}. '
     "Use the project's existing test framework. Cover happy paths, edge cases, and error conditions."
 )
 
@@ -48,7 +48,9 @@ async def generate_tests(
         result = model.generate(system=_GENERATE_TESTS_SYSTEM, prompt=prompt, model_id="")
         parsed = parse_model_json(result.text) or {}
         tests_content = str(parsed.get("tests") or result.text)
-        suggested_filename = str(parsed.get("filename") or f"test_{filename}" if filename else "test_generated.py")
+        suggested_filename = str(
+            parsed.get("filename") or f"test_{filename}" if filename else "test_generated.py"
+        )
         return {
             "tests": tests_content,
             "filename": suggested_filename,

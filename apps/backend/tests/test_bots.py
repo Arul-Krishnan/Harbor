@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 import json
-import os
-import tempfile
 from pathlib import Path
 
-import pytest
 from fastapi.testclient import TestClient
+
 from conftest import auth_header
 
 
@@ -65,7 +63,9 @@ def _bot_payload(bot_id: str, name: str = "Test Bot") -> dict:
 
 
 def test_upsert_and_get_bot(client: TestClient) -> None:
-    r = client.put("/api/v1/bots/my-test-bot", json=_bot_payload("my-test-bot"), headers=auth_header())
+    r = client.put(
+        "/api/v1/bots/my-test-bot", json=_bot_payload("my-test-bot"), headers=auth_header()
+    )
     assert r.status_code == 200
     assert r.json()["id"] == "my-test-bot"
 
@@ -75,7 +75,9 @@ def test_upsert_and_get_bot(client: TestClient) -> None:
 
 
 def test_update_bot(client: TestClient) -> None:
-    client.put("/api/v1/bots/update-me", json=_bot_payload("update-me", "Original"), headers=auth_header())
+    client.put(
+        "/api/v1/bots/update-me", json=_bot_payload("update-me", "Original"), headers=auth_header()
+    )
     updated = _bot_payload("update-me", "Updated")
     r = client.put("/api/v1/bots/update-me", json=updated, headers=auth_header())
     assert r.status_code == 200
@@ -85,7 +87,9 @@ def test_update_bot(client: TestClient) -> None:
 
 
 def test_delete_bot(client: TestClient) -> None:
-    client.put("/api/v1/bots/delete-me", json=_bot_payload("delete-me", "Delete Me"), headers=auth_header())
+    client.put(
+        "/api/v1/bots/delete-me", json=_bot_payload("delete-me", "Delete Me"), headers=auth_header()
+    )
     r = client.delete("/api/v1/bots/delete-me", headers=auth_header())
     assert r.status_code == 200
     assert r.json()["deleted"] == "delete-me"
@@ -122,7 +126,11 @@ def test_import_bot(client: TestClient) -> None:
 
 def test_import_conflict_replace(client: TestClient) -> None:
     """Importing a bot with an existing id replaces it (upsert semantics)."""
-    client.put("/api/v1/bots/conflict-bot", json=_bot_payload("conflict-bot", "Original"), headers=auth_header())
+    client.put(
+        "/api/v1/bots/conflict-bot",
+        json=_bot_payload("conflict-bot", "Original"),
+        headers=auth_header(),
+    )
     replacement = _bot_payload("conflict-bot", "Replaced")
     r = client.post("/api/v1/bots/import", json={"bot": replacement}, headers=auth_header())
     assert r.status_code == 200
@@ -168,9 +176,7 @@ def test_project_scope_merge(client: TestClient, tmp_path: Path) -> None:
     bots_dir.mkdir(parents=True)
     proj_bot = _bot_payload("proj-bot", "Project Bot")
     proj_bot["scope"] = "project"
-    (bots_dir / "proj-bot.yaml").write_text(
-        json.dumps(proj_bot), encoding="utf-8"
-    )
+    (bots_dir / "proj-bot.yaml").write_text(json.dumps(proj_bot), encoding="utf-8")
     r = client.get(f"/api/v1/bots?root={tmp_path}", headers=auth_header())
     assert r.status_code == 200
     ids = {b["id"] for b in r.json()["bots"]}
@@ -203,8 +209,8 @@ def test_invalid_yaml_listed_not_dropped(client: TestClient, tmp_path: Path) -> 
 
 def test_atomic_write(tmp_path: Path) -> None:
     """_write_yaml_bot_atomic leaves no temp file on success."""
-    from harbor_backend.bots.store import _write_yaml_bot_atomic
     from harbor_backend.bots.schema import BotDefinition, BotFallbackChain
+    from harbor_backend.bots.store import _write_yaml_bot_atomic
 
     bot = BotDefinition(
         id="atomic-test",

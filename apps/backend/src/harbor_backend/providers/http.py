@@ -121,10 +121,13 @@ def request_json_with_retry(
         except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
             last_exc = exc
             if attempt < max_retries:
-                backoff = 2.0 ** attempt
+                backoff = 2.0**attempt
                 logger.warning(
                     "ollama connect error (attempt %d/%d), retrying in %.1fs: %s",
-                    attempt + 1, max_retries + 1, backoff, exc,
+                    attempt + 1,
+                    max_retries + 1,
+                    backoff,
+                    exc,
                 )
                 time.sleep(backoff)
                 continue

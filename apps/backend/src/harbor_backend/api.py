@@ -64,6 +64,7 @@ async def health(request: Request, _: None = Depends(require_token)) -> HealthRe
     try:
         from harbor_backend.models.local_engines import read_engines
         from harbor_backend.providers.http import request_json
+
         engines = read_engines(runtime.settings.data_dir)
         base_url = engines.get("ollamaUrl") or "http://127.0.0.1:11434"
         tags = request_json("GET", f"{base_url.rstrip('/')}/api/tags", timeout=2)
@@ -128,6 +129,7 @@ async def diagnostics(request: Request, _: None = Depends(require_token)) -> dic
     """Return structured diagnostics for the 'Copy diagnostics' button. No secrets."""
     import platform as _platform
     import sys
+
     runtime = services(request)
     database_ok = await runtime.database.ping()
     uptime = (datetime.now(UTC) - runtime.started_at).total_seconds()
