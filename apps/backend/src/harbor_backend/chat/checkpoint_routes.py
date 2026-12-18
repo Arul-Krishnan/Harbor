@@ -217,7 +217,13 @@ async def accept_hunk(
     if doc is None:
         raise _error(404, "not_found", "Checkpoint not found.")
     import logging as _log
-    _log.getLogger("harbor.checkpoint").warning("accept_hunk: turn=%s file=%s doc_files=%s", turn_id, file_path, [f.get('path') for f in doc.get('files', [])])
+
+    _log.getLogger("harbor.checkpoint").warning(
+        "accept_hunk: turn=%s file=%s doc_files=%s",
+        turn_id,
+        file_path,
+        [f.get("path") for f in doc.get("files", [])],
+    )
     now = _now(request)
     # Mutate in-memory, then save once — avoids a second load overwriting hunks.
     root = Path(doc.get("root", ""))
